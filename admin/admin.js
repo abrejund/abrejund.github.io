@@ -1631,24 +1631,26 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
           <thead><tr><th>Nome</th><th>Login</th><th>E-mail (p/ recuperação)</th><th>Perfil</th><th>Departamentos (se restrito)</th><th>Segurança / Último Acesso</th><th>Ativo</th><th>Acesso &amp; Convite</th></tr></thead>
           <tbody>
             ${(st.data.users || []).map((u, i) => {
-              const isProtectedOther = Boolean(u.isSuperAdmin && st.data.user && u.id !== st.data.user.id);
-              const isSelfSuper = Boolean(u.isSuperAdmin && st.data.user && u.id === st.data.user.id);
+              const isMeFounder = Boolean(st.data.user && st.data.user.isFounder);
+              const isOther = Boolean(st.data.user && u.id !== st.data.user.id);
+              const isProtectedOther = Boolean(u.isSuperAdmin && isOther && !(isMeFounder && !u.isFounder));
+              const isLockedSelf = Boolean(u.isFounder && st.data.user && u.id === st.data.user.id);
               const dis = isProtectedOther ? 'disabled' : '';
               return `<tr style="${u.isSuperAdmin ? 'background:color-mix(in srgb,var(--brand) 6%,transparent)' : ''}">
               <td>
                 <input type="text" data-usr="${i}:name" value="${IBJP.escH(u.name)}" ${dis} style="min-width:140px">
-                ${u.isSuperAdmin ? '<div style="margin-top:3px"><span class="badge brand" style="font-size:10px"><i class="bi bi-shield-fill-check"></i> Super-Admin Protegido</span></div>' : ''}
+                ${u.isFounder ? '<div style="margin-top:3px"><span class="badge brand" style="font-size:10px"><i class="bi bi-shield-fill-check"></i> Super-Admin Fundador (Protegido)</span></div>' : (u.isSuperAdmin ? '<div style="margin-top:3px"><span class="badge info" style="font-size:10px"><i class="bi bi-shield-check"></i> Super-Admin do Hub</span></div>' : '')}
               </td>
               <td><input type="text" data-usr="${i}:login" value="${IBJP.escH(u.login)}" ${dis} style="width:92px"></td>
               <td><input type="email" data-usr="${i}:email" value="${IBJP.escH(u.email || '')}" ${dis} style="min-width:155px"></td>
-              <td><select data-usr="${i}:role" ${(isProtectedOther || isSelfSuper) ? 'disabled' : ''}>${rolesList.map(r => `<option value="${IBJP.escH(r.id)}" ${u.role === r.id ? 'selected' : ''}>${IBJP.escH(r.name)}</option>`).join('')}</select></td>
+              <td><select data-usr="${i}:role" ${(isProtectedOther || isLockedSelf) ? 'disabled' : ''}>${rolesList.map(r => `<option value="${IBJP.escH(r.id)}" ${u.role === r.id ? 'selected' : ''}>${IBJP.escH(r.name)}</option>`).join('')}</select></td>
               <td><input type="text" data-usr="${i}:ministryIds" value="${IBJP.escH((u.ministryIds || []).join(', '))}" ${dis} placeholder="teens, jovens" style="width:120px"></td>
               <td style="font-size:11px;white-space:nowrap">
                 ${u.mustChangePassword ? '<span class="badge warn">⏳ Troca no 1º acesso</span>' : '<span class="badge ok">🔐 Hash protegido</span>'}
                 <div style="color:var(--mut);margin-top:2px">${u.lastLoginAt ? 'Último: ' + new Date(u.lastLoginAt).toLocaleDateString('pt-BR') : 'Ainda não acessou'}</div>
               </td>
-              <td style="text-align:center"><input type="checkbox" data-usr="${i}:active" ${u.active !== false ? 'checked' : ''} ${(isProtectedOther || isSelfSuper) ? 'disabled title="Conta Super-Admin não pode ser desativada"' : ''}></td>
-              <td>${isProtectedOther ? '<span class="badge mut" title="Somente o próprio Super-Admin pode gerenciar esta conta"><i class="bi bi-lock-fill"></i> Protegido</span>' : `<button class="btn pri sm" data-reset-usr="${IBJP.escH(u.id)}" title="Definir/gerar senha temporária e abrir mensagem pronta"><i class="bi bi-send"></i> Enviar / Resetar</button>`}</td>
+              <td style="text-align:center"><input type="checkbox" data-usr="${i}:active" ${u.active !== false ? 'checked' : ''} ${(isProtectedOther || isLockedSelf) ? 'disabled title="Conta Super-Admin Fundador não pode ser desativada"' : ''}></td>
+              <td>${isProtectedOther ? '<span class="badge mut" title="Somente o Super-Admin Fundador pode gerenciar esta conta"><i class="bi bi-lock-fill"></i> Protegido</span>' : `<button class="btn pri sm" data-reset-usr="${IBJP.escH(u.id)}" title="Definir/gerar senha temporária e abrir mensagem pronta"><i class="bi bi-send"></i> Enviar / Resetar</button>`}</td>
             </tr>`;
             }).join('')}
           </tbody>
@@ -2015,6 +2017,13 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
                 </label>`).join('')}
               </div>
             </div>
+            ${isSuperAdmin() ? `
+            <div class="f-group full" id="nuSuperBox" style="display:none;background:var(--bg-subtle);border:1px dashed var(--brand);border-radius:10px;padding:9px 12px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--txt);margin:0">
+                <input id="nuIsSuper" type="checkbox" style="width:auto;margin:0">
+                <span><strong>Conceder acesso Super-Admin do Hub</strong> (pode criar/gerenciar igrejas em <em>Organizações</em>, mas <strong>nunca</strong> pode excluir ou alterar o Super-Admin Fundador)</span>
+              </label>
+            </div>` : ''}
             <div class="f-group full" style="flex-direction:row;align-items:center;gap:8px">
               <input id="nuSendEm" type="checkbox" checked style="width:auto">
               <label for="nuSendEm" style="margin:0;cursor:pointer">Enviar também por e-mail automaticamente (quando publicado no Google Apps Script)</label>
@@ -2031,6 +2040,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
           const rObj = rolesList.find(r => r.id === $('nuRole').value);
           const needsMin = rObj && rObj.perms && rObj.perms.createEvents && !rObj.perms.approveEvents;
           $('nuMinBox').style.display = needsMin ? 'flex' : 'none';
+          if ($('nuSuperBox')) $('nuSuperBox').style.display = ($('nuRole').value === 'admin') ? 'flex' : 'none';
         }
         $('nuRole').onchange = syncNuMinVisibility;
         syncNuMinVisibility();
@@ -2043,6 +2053,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
               login: $('nuLogin').value.trim(),
               email: $('nuEmail').value.trim(),
               role: $('nuRole').value,
+              isSuperAdmin: Boolean($('nuIsSuper') && $('nuIsSuper').checked && $('nuRole').value === 'admin'),
               ministryIds: selMins,
               tempPassword: $('nuPwd').value.trim(),
               sendEmail: $('nuSendEm').checked
