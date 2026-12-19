@@ -1701,6 +1701,19 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
   function bindConfigEvents() {
     document.querySelectorAll('[data-cfg-tab]').forEach(b => b.onclick = () => { st.cfgTab = b.dataset.cfgTab; renderPage(); });
 
+    async function runBusyBtn(btnId, busyLabel, fn) {
+      const btn = $(btnId);
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = `<i class="bi bi-hourglass-split"></i> ${busyLabel || 'Salvando...'}`; }
+      try {
+        await fn();
+      } catch (err) {
+        IBJP.toast((err && err.message) || 'Erro ao salvar.', 'bad');
+      } finally {
+        if (btn && document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = origHtml; }
+      }
+    }
+
     if (st.cfgTab === 'identidade') {
       document.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
         const [pri, dark, acc] = b.dataset.preset.split(':');
@@ -1714,9 +1727,14 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         rd.onload = () => { uploadedLogo = rd.result; IBJP.toast('Logo carregado! Clique em Salvar Identidade.'); };
         rd.readAsDataURL(f);
       };
-      $('btnSaveId').onclick = async () => {
+      $('btnSaveId').onclick = () => runBusyBtn('btnSaveId', 'Salvando na nuvem...', async () => {
         const monthlyThemes = {};
         document.querySelectorAll('[data-mtheme]').forEach(el => { monthlyThemes[el.dataset.mtheme] = el.value.trim(); });
+        let pubUrlVal = $('cfgPubUrl').value.trim();
+        if (/\/admin(\/|\?|$)/i.test(pubUrlVal)) {
+          pubUrlVal = pubUrlVal.replace(/\/admin(\/|\?|$)/i, (_, sep) => sep === '?' ? '/?' : '/');
+          $('cfgPubUrl').value = pubUrlVal;
+        }
         const patch = {
           churchName: $('cfgName').value.trim(),
           shortName: $('cfgShort').value.trim(),
@@ -1727,7 +1745,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
           publicEmail: $('cfgPubEmail').value.trim(),
           tagline: $('cfgTag').value.trim(),
           verse: $('cfgVerse').value.trim(),
-          publicUrl: $('cfgPubUrl').value.trim(),
+          publicUrl: pubUrlVal,
           primaryColor: $('cfgPri').value,
           primaryDark: $('cfgDark').value,
           accentColor: $('cfgAcc').value,
@@ -1736,8 +1754,8 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         if (uploadedLogo) { patch.logoLight = uploadedLogo; patch.logoSquare = uploadedLogo; }
         const res = await IBJP.apiPost('save_settings', { settings: patch });
         applyAppData(res);
-        IBJP.toast('Identidade e paleta da igreja atualizadas!');
-      };
+        IBJP.toast('Identidade e paleta da igreja salvas com sucesso!');
+      });
     }
 
     if (st.cfgTab === 'ministerios') {
@@ -1749,7 +1767,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         st.data.ministries.splice(Number(b.dataset.delMin), 1);
         renderPage();
       });
-      $('btnSaveMin').onclick = async () => {
+      $('btnSaveMin').onclick = () => runBusyBtn('btnSaveMin', 'Salvando...', async () => {
         const list = JSON.parse(JSON.stringify(st.data.ministries));
         document.querySelectorAll('[data-min]').forEach(el => {
           const [i, f] = el.dataset.min.split(':');
@@ -1757,8 +1775,8 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         });
         const res = await IBJP.apiPost('save_settings', { ministries: list });
         applyAppData(res);
-        IBJP.toast('Ministérios salvos!');
-      };
+        IBJP.toast('Ministérios salvos com sucesso!');
+      });
     }
 
     if (st.cfgTab === 'espacos') {
@@ -1770,7 +1788,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         st.data.spaces.splice(Number(b.dataset.delSp), 1);
         renderPage();
       });
-      $('btnSaveSp').onclick = async () => {
+      $('btnSaveSp').onclick = () => runBusyBtn('btnSaveSp', 'Salvando...', async () => {
         const list = JSON.parse(JSON.stringify(st.data.spaces));
         document.querySelectorAll('[data-sp]').forEach(el => {
           const [i, f] = el.dataset.sp.split(':');
@@ -1778,8 +1796,8 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         });
         const res = await IBJP.apiPost('save_settings', { spaces: list });
         applyAppData(res);
-        IBJP.toast('Espaços físicos salvos!');
-      };
+        IBJP.toast('Espaços físicos salvos com sucesso!');
+      });
     }
 
     if (st.cfgTab === 'camadas') {
@@ -1829,18 +1847,16 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         const res = await IBJP.apiPost('save_settings', { layers: list });
         applyAppData(res);
       }
-      $('btnSaveLay').onclick = async () => {
+      $('btnSaveLay').onclick = () => runBusyBtn('btnSaveLay', 'Salvando...', async () => {
         await saveLayersFromDom();
         IBJP.toast('Camadas e configuração de feed salvas!');
-      };
-      $('btnSyncAllFeeds').onclick = async () => {
-        try {
-          await saveLayersFromDom();
-          const res = await IBJP.apiPost('sync_feeds', {});
-          applyAppData(res);
-          IBJP.toast(res.message || 'Feeds sincronizados!');
-        } catch (err) { IBJP.toast(err.message, 'bad'); }
-      };
+      });
+      $('btnSyncAllFeeds').onclick = () => runBusyBtn('btnSyncAllFeeds', 'Sincronizando...', async () => {
+        await saveLayersFromDom();
+        const res = await IBJP.apiPost('sync_feeds', {});
+        applyAppData(res);
+        IBJP.toast(res.message || 'Feeds sincronizados!');
+      });
       document.querySelectorAll('[data-sync-one]').forEach(b => b.onclick = async () => {
         try {
           await saveLayersFromDom();
