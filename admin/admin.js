@@ -1652,7 +1652,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
               return `<tr style="${u.isSuperAdmin ? 'background:color-mix(in srgb,var(--brand) 6%,transparent)' : ''}">
               <td>
                 <input type="text" data-usr="${i}:name" value="${IBJP.escH(u.name)}" ${dis} style="min-width:140px">
-                ${isRowFounder ? '<div style="margin-top:3px"><span class="badge brand" style="font-size:10px"><i class="bi bi-shield-fill-check"></i> Super-Admin Fundador (Protegido)</span></div>' : (u.isSuperAdmin ? '<div style="margin-top:3px"><span class="badge info" style="font-size:10px"><i class="bi bi-shield-check"></i> Super-Admin do Hub</span></div>' : '')}
+                ${isRowFounder ? '<div style="margin-top:3px"><span class="badge brand" style="font-size:10px"><i class="bi bi-shield-fill-check"></i> Super-Admin Dev (Protegido)</span></div>' : (u.isSuperAdmin ? '<div style="margin-top:3px"><span class="badge info" style="font-size:10px"><i class="bi bi-shield-check"></i> Super-Admin do Hub</span></div>' : '')}
               </td>
               <td><input type="text" data-usr="${i}:login" value="${IBJP.escH(u.login)}" ${dis} style="width:92px"></td>
               <td><input type="email" data-usr="${i}:email" value="${IBJP.escH(u.email || '')}" ${dis} style="min-width:155px"></td>
@@ -1662,10 +1662,10 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
                 ${u.mustChangePassword ? '<span class="badge warn">⏳ Troca no 1º acesso</span>' : '<span class="badge ok">🔐 Hash protegido</span>'}
                 <div style="color:var(--mut);margin-top:2px">${u.lastLoginAt ? 'Último: ' + new Date(u.lastLoginAt).toLocaleDateString('pt-BR') : 'Ainda não acessou'}</div>
               </td>
-              <td style="text-align:center"><input type="checkbox" data-usr="${i}:active" ${u.active !== false ? 'checked' : ''} ${(isProtectedOther || isLockedSelf) ? 'disabled title="Conta Super-Admin Fundador não pode ser desativada"' : ''}></td>
+              <td style="text-align:center"><input type="checkbox" data-usr="${i}:active" ${u.active !== false ? 'checked' : ''} ${(isProtectedOther || isLockedSelf) ? 'disabled title="Conta Super-Admin Dev não pode ser desativada"' : ''}></td>
               <td style="white-space:nowrap">
                 ${isProtectedOther
-                  ? '<span class="badge mut" title="Somente o Super-Admin Fundador pode gerenciar esta conta"><i class="bi bi-lock-fill"></i> Protegido</span>'
+                  ? '<span class="badge mut" title="Somente o Super-Admin Dev pode gerenciar esta conta"><i class="bi bi-lock-fill"></i> Protegido</span>'
                   : `<div style="display:flex;gap:5px;align-items:center">
                       <button class="btn pri sm" data-reset-usr="${IBJP.escH(u.id)}" title="Definir/gerar senha temporária e abrir mensagem pronta"><i class="bi bi-send"></i> Enviar / Resetar</button>
                       ${canDeleteUsr ? `<button class="btn danger sm" data-del-usr="${IBJP.escH(u.id)}" title="Excluir este usuário permanentemente"><i class="bi bi-trash"></i></button>` : ''}
@@ -2042,7 +2042,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
             <div class="f-group full" id="nuSuperBox" style="display:none;background:var(--bg-subtle);border:1px dashed var(--brand);border-radius:10px;padding:9px 12px">
               <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--txt);margin:0">
                 <input id="nuIsSuper" type="checkbox" style="width:auto;margin:0">
-                <span><strong>Conceder acesso Super-Admin do Hub</strong> (pode criar/gerenciar igrejas em <em>Organizações</em>, mas <strong>nunca</strong> pode excluir ou alterar o Super-Admin Fundador)</span>
+                <span><strong>Conceder acesso Super-Admin do Hub</strong> (pode criar/gerenciar igrejas em <em>Organizações</em>, mas <strong>nunca</strong> pode excluir ou alterar o Super-Admin Dev)</span>
               </label>
             </div>` : ''}
             <div class="f-group full" style="flex-direction:row;align-items:center;gap:8px">
