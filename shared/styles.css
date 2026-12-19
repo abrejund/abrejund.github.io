@@ -300,6 +300,69 @@ a { color: var(--brand); }
 .folha-corpo { padding: 16px 20px 22px; }
 .alca { display: none; width: 42px; height: 5px; border-radius: 3px; background: var(--borda); margin: 8px auto 0; }
 
+/* Indicador Global de Carregamento / Salvamento na Nuvem */
+.cloud-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3.5px;
+  z-index: 9999;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease;
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+}
+.cloud-bar.on { opacity: 1; }
+.cloud-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, var(--brand), var(--brand-accent), transparent);
+  animation: cloudSlide 1.15s ease-in-out infinite;
+}
+@keyframes cloudSlide {
+  0% { left: -45%; }
+  100% { left: 100%; }
+}
+.cloud-pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translate(-50%, -18px);
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .32);
+  border: 1px solid rgba(255, 255, 255, .14);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease, transform .2s ease;
+  white-space: nowrap;
+}
+.cloud-pill.on { opacity: 1; transform: translate(-50%, 0); }
+.cloud-spin {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, .28);
+  border-top-color: #38BDF8;
+  animation: cloudRot .75s linear infinite;
+  flex: none;
+}
+@keyframes cloudRot { to { transform: rotate(360deg); } }
+
 /* Toast */
 .toast-wrap {
   position: fixed;

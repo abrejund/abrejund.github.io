@@ -901,6 +901,65 @@
     localStorage.removeItem(k);
   }
 
+  // ── INDICADOR GLOBAL DE SALVAMENTO / CARREGAMENTO NA NUVEM ──
+  const ACTION_LABELS = {
+    login: 'Entrando no painel...',
+    admin_bootstrap: 'Carregando dados da planilha...',
+    save_events: 'Salvando evento na planilha...',
+    set_event_status: 'Atualizando status do evento...',
+    delete_event: 'Excluindo evento da planilha...',
+    save_settings: 'Salvando configurações na nuvem...',
+    sync_feeds: 'Sincronizando agendas cooperativas...',
+    clear_layer_manual_events: 'Limpando eventos manuais antigos...',
+    create_user: 'Criando acesso criptografado...',
+    admin_reset_password: 'Gerando senha temporária...',
+    change_password: 'Atualizando sua senha pessoal...',
+    request_password_reset: 'Enviando código de recuperação...',
+    confirm_password_reset: 'Redefinindo senha...',
+    create_org: 'Criando nova planilha no Google Drive...',
+    update_org: 'Atualizando organização no Hub...',
+    ai_extract: 'Analisando programação com IA...',
+    send_test_email: 'Enviando e-mail HTML...',
+    send_test_telegram: 'Enviando mensagem no Telegram...',
+    preview_email: 'Gerando prévia do e-mail...',
+    preview_telegram: 'Gerando prévia do Telegram...',
+    logout: 'Encerrando sessão...'
+  };
+
+  let _busyCount = 0;
+  function setGlobalBusy(active, label) {
+    try {
+      let bar = document.getElementById('globalCloudBar');
+      let pill = document.getElementById('globalCloudPill');
+      if (!bar && document.body) {
+        bar = document.createElement('div');
+        bar.id = 'globalCloudBar';
+        bar.className = 'cloud-bar';
+        document.body.appendChild(bar);
+      }
+      if (!pill && document.body) {
+        pill = document.createElement('div');
+        pill.id = 'globalCloudPill';
+        pill.className = 'cloud-pill';
+        pill.innerHTML = '<span class="cloud-spin"></span><span id="globalCloudTxt">Salvando na nuvem...</span>';
+        document.body.appendChild(pill);
+      }
+      if (active) {
+        _busyCount++;
+        const txt = document.getElementById('globalCloudTxt');
+        if (txt && label) txt.textContent = label;
+        if (bar) bar.classList.add('on');
+        if (pill) pill.classList.add('on');
+      } else {
+        _busyCount = Math.max(0, _busyCount - 1);
+        if (_busyCount === 0) {
+          if (bar) bar.classList.remove('on');
+          if (pill) pill.classList.remove('on');
+        }
+      }
+    } catch (_) {}
+  }
+
   async function apiPost(action, payload, token) {
     const base = resolveApiBase();
     const body = JSON.stringify({
@@ -909,16 +968,22 @@
       token: token || getSessionToken(),
       payload: payload || {}
     });
-    // text/plain evita preflight CORS no Google Apps Script!
-    const res = await fetch(base, {
-      method: 'POST',
-      headers: { 'Content-Type': isGasUrl(base) ? 'text/plain;charset=utf-8' : 'application/json' },
-      body
-    });
-    if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
-    const data = await res.json();
-    if (data && data.ok === false) throw new Error(data.error || 'Erro ao salvar');
-    return data;
+    const lbl = ACTION_LABELS[action] || 'Processando na nuvem...';
+    setGlobalBusy(true, lbl);
+    try {
+      // text/plain evita preflight CORS no Google Apps Script!
+      const res = await fetch(base, {
+        method: 'POST',
+        headers: { 'Content-Type': isGasUrl(base) ? 'text/plain;charset=utf-8' : 'application/json' },
+        body
+      });
+      if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
+      const data = await res.json();
+      if (data && data.ok === false) throw new Error(data.error || 'Erro ao salvar');
+      return data;
+    } finally {
+      setGlobalBusy(false);
+    }
   }
 
   // ── TOAST VISUAL (com botão opcional Desfazer) ──
