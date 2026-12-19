@@ -1630,19 +1630,27 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         <div class="tbl-wrap"><table class="tbl">
           <thead><tr><th>Nome</th><th>Login</th><th>E-mail (p/ recuperação)</th><th>Perfil</th><th>Departamentos (se restrito)</th><th>Segurança / Último Acesso</th><th>Ativo</th><th>Acesso &amp; Convite</th></tr></thead>
           <tbody>
-            ${(st.data.users || []).map((u, i) => `<tr>
-              <td><input type="text" data-usr="${i}:name" value="${IBJP.escH(u.name)}" style="min-width:140px"></td>
-              <td><input type="text" data-usr="${i}:login" value="${IBJP.escH(u.login)}" style="width:92px"></td>
-              <td><input type="email" data-usr="${i}:email" value="${IBJP.escH(u.email || '')}" style="min-width:155px"></td>
-              <td><select data-usr="${i}:role">${rolesList.map(r => `<option value="${IBJP.escH(r.id)}" ${u.role === r.id ? 'selected' : ''}>${IBJP.escH(r.name)}</option>`).join('')}</select></td>
-              <td><input type="text" data-usr="${i}:ministryIds" value="${IBJP.escH((u.ministryIds || []).join(', '))}" placeholder="teens, jovens" style="width:120px"></td>
+            ${(st.data.users || []).map((u, i) => {
+              const isProtectedOther = Boolean(u.isSuperAdmin && st.data.user && u.id !== st.data.user.id);
+              const isSelfSuper = Boolean(u.isSuperAdmin && st.data.user && u.id === st.data.user.id);
+              const dis = isProtectedOther ? 'disabled' : '';
+              return `<tr style="${u.isSuperAdmin ? 'background:color-mix(in srgb,var(--brand) 6%,transparent)' : ''}">
+              <td>
+                <input type="text" data-usr="${i}:name" value="${IBJP.escH(u.name)}" ${dis} style="min-width:140px">
+                ${u.isSuperAdmin ? '<div style="margin-top:3px"><span class="badge brand" style="font-size:10px"><i class="bi bi-shield-fill-check"></i> Super-Admin Protegido</span></div>' : ''}
+              </td>
+              <td><input type="text" data-usr="${i}:login" value="${IBJP.escH(u.login)}" ${dis} style="width:92px"></td>
+              <td><input type="email" data-usr="${i}:email" value="${IBJP.escH(u.email || '')}" ${dis} style="min-width:155px"></td>
+              <td><select data-usr="${i}:role" ${(isProtectedOther || isSelfSuper) ? 'disabled' : ''}>${rolesList.map(r => `<option value="${IBJP.escH(r.id)}" ${u.role === r.id ? 'selected' : ''}>${IBJP.escH(r.name)}</option>`).join('')}</select></td>
+              <td><input type="text" data-usr="${i}:ministryIds" value="${IBJP.escH((u.ministryIds || []).join(', '))}" ${dis} placeholder="teens, jovens" style="width:120px"></td>
               <td style="font-size:11px;white-space:nowrap">
                 ${u.mustChangePassword ? '<span class="badge warn">⏳ Troca no 1º acesso</span>' : '<span class="badge ok">🔐 Hash protegido</span>'}
                 <div style="color:var(--mut);margin-top:2px">${u.lastLoginAt ? 'Último: ' + new Date(u.lastLoginAt).toLocaleDateString('pt-BR') : 'Ainda não acessou'}</div>
               </td>
-              <td style="text-align:center"><input type="checkbox" data-usr="${i}:active" ${u.active !== false ? 'checked' : ''}></td>
-              <td><button class="btn pri sm" data-reset-usr="${IBJP.escH(u.id)}" title="Definir/gerar senha temporária e abrir mensagem pronta"><i class="bi bi-send"></i> Enviar / Resetar</button></td>
-            </tr>`).join('')}
+              <td style="text-align:center"><input type="checkbox" data-usr="${i}:active" ${u.active !== false ? 'checked' : ''} ${(isProtectedOther || isSelfSuper) ? 'disabled title="Conta Super-Admin não pode ser desativada"' : ''}></td>
+              <td>${isProtectedOther ? '<span class="badge mut" title="Somente o próprio Super-Admin pode gerenciar esta conta"><i class="bi bi-lock-fill"></i> Protegido</span>' : `<button class="btn pri sm" data-reset-usr="${IBJP.escH(u.id)}" title="Definir/gerar senha temporária e abrir mensagem pronta"><i class="bi bi-send"></i> Enviar / Resetar</button>`}</td>
+            </tr>`;
+            }).join('')}
           </tbody>
         </table></div>
       </div>`;
