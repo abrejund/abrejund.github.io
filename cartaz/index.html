@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cartaz A4 com QR Code — Calendário IBJP</title>
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; }
+    :root { --brand: #8B1E1A; --brand-dark: #58100E; --brand-accent: #DF5A2B; }
+    body {
+      margin: 0;
+      font-family: 'Poppins', Arial, sans-serif;
+      color: #182230;
+      background: #E5E7EB;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #111827;
+      color: #fff;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 14px rgba(0,0,0,.25);
+    }
+    .toolbar label { font-size: 12px; color: #CBD5E1; display: flex; align-items: center; gap: 6px; flex: 1; min-width: 240px; }
+    .toolbar input {
+      flex: 1;
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1E293B;
+      color: #fff;
+      font: 500 12.5px Poppins, sans-serif;
+    }
+    .toolbar button, .toolbar a {
+      background: var(--brand);
+      color: #fff;
+      border: 0;
+      padding: 8px 15px;
+      border-radius: 8px;
+      font: 600 12.5px Poppins, sans-serif;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .toolbar a.sec { background: #334155; }
+    .sheet-wrap { padding: 20px; display: flex; justify-content: center; }
+    .pg {
+      width: 210mm;
+      height: 297mm;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+      box-shadow: 0 12px 40px rgba(0,0,0,.18);
+      overflow: hidden;
+    }
+    .topo {
+      background: radial-gradient(200mm 70mm at 90% -20%, rgba(223, 90, 43, .52), transparent 60%), linear-gradient(135deg, var(--brand-dark), var(--brand));
+      color: #fff;
+      padding: 15mm 16mm 13mm;
+      display: flex;
+      align-items: center;
+      gap: 8mm;
+    }
+    .topo .logo-box {
+      width: 30mm;
+      height: 30mm;
+      background: #fff;
+      border-radius: 7mm;
+      padding: 2.5mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3mm 9mm rgba(0,0,0,.28);
+      flex: none;
+    }
+    .topo .logo-box img { width: 100%; height: 100%; object-fit: contain; }
+    .topo .tag { font-size: 10pt; letter-spacing: .12em; text-transform: uppercase; opacity: .88; font-weight: 600; }
+    .topo h1 { margin: 1.5mm 0 0; font-size: 26pt; line-height: 1.08; font-weight: 800; }
+    .topo p { margin: 2.5mm 0 0; font-size: 12pt; opacity: .92; }
+
+    .meio {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8mm 16mm;
+    }
+    .qr-card {
+      width: 108mm;
+      height: 108mm;
+      padding: 5mm;
+      border: 1.4mm solid #E5E7EB;
+      border-radius: 9mm;
+      position: relative;
+      background: #fff;
+      box-shadow: 0 4mm 12mm rgba(88, 16, 14, .08);
+    }
+    .qr-card svg { width: 100%; height: 100%; display: block; }
+    .qr-card .qr-logo {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 24mm;
+      height: 24mm;
+      transform: translate(-50%, -50%);
+      border-radius: 5.5mm;
+      border: 2mm solid #fff;
+      background: #fff;
+      padding: 1.2mm;
+      object-fit: contain;
+      box-shadow: 0 1mm 4mm rgba(0,0,0,.15);
+    }
+    .link {
+      margin-top: 7mm;
+      font-size: 15pt;
+      font-weight: 700;
+      color: var(--brand);
+      text-align: center;
+      word-break: break-all;
+    }
+    .chama {
+      margin-top: 2.5mm;
+      font-size: 12.5pt;
+      color: #475467;
+      text-align: center;
+      max-width: 155mm;
+    }
+    .chips {
+      display: flex;
+      gap: 3mm;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 6mm;
+    }
+    .chips span {
+      background: #FDF2F1;
+      color: var(--brand-dark);
+      border: .4mm solid rgba(139, 30, 26, .2);
+      border-radius: 20mm;
+      padding: 1.5mm 4.5mm;
+      font-size: 9.5pt;
+      font-weight: 600;
+    }
+
+    .passos {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6mm;
+      padding: 0 16mm 10mm;
+    }
+    .passo {
+      background: #F8FAFC;
+      border: .4mm solid #E4E7EC;
+      border-radius: 5.5mm;
+      padding: 5.5mm 6mm;
+    }
+    .passo b { display: block; font-size: 12.5pt; color: var(--brand-dark); margin-bottom: 2mm; }
+    .passo ol { margin: 0; padding-left: 5mm; font-size: 10.5pt; line-height: 1.55; color: #344054; }
+
+    .rod {
+      text-align: center;
+      font-size: 9.5pt;
+      color: #667085;
+      padding: 0 16mm 9mm;
+      line-height: 1.5;
+    }
+    .rod i { display: block; margin-top: 1.5mm; color: var(--brand); font-size: 9pt; }
+
+    @media print {
+      .toolbar { display: none !important; }
+      body { background: #fff; }
+      .sheet-wrap { padding: 0; }
+      .pg { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <a id="lnkPub" class="sec" href="../">← App Público</a>
+    <a id="lnkAdmin" class="sec" href="../admin/">Painel Admin</a>
+    <label>Link do QR Code:
+      <input id="inpUrl" type="url" placeholder="https://sua-igreja.github.io/">
+    </label>
+    <button onclick="window.print()">🖨️ Imprimir / Salvar PDF A4</button>
+  </div>
+
+  <div class="sheet-wrap">
+    <div class="pg">
+      <div class="topo">
+        <div class="logo-box"><img id="imgLogoTopo" src="../assets/logo-claro.png" alt="Logo IBJP"></div>
+        <div>
+          <div class="tag" id="txtCity">VÁRZEA PAULISTA/SP · AGENDA OFICIAL</div>
+          <h1 id="txtTitle">Calendário da<br>IBJP no Celular</h1>
+          <p id="txtSub">Cultos, ministérios, eventos e agendas batistas sempre atualizados</p>
+        </div>
+      </div>
+
+      <div class="meio">
+        <div class="qr-card">
+          <div id="qrBox" style="width:100%;height:100%"></div>
+          <img id="imgLogoQr" class="qr-logo" src="../assets/logo-quadrado.jpg" alt="IBJP">
+        </div>
+        <div class="link" id="txtLink"></div>
+        <div class="chama">Aponte a câmera do celular para o QR Code e instale o app gratuito da igreja — funciona até sem internet!</div>
+        <div class="chips" id="layerChips">
+          <span>IBJP</span><span>ABREJUND</span><span>OPBB</span><span>CBESP</span><span>CBB</span>
+        </div>
+      </div>
+
+      <div class="passos">
+        <div class="passo">
+          <b>Android</b>
+          <ol>
+            <li>Aponte a câmera e abra o link</li>
+            <li>Toque em <strong>Instalar app</strong> no aviso inferior<br>(ou menu ⋮ → <em>Adicionar à tela inicial</em>)</li>
+          </ol>
+        </div>
+        <div class="passo">
+          <b>iPhone (iOS)</b>
+          <ol>
+            <li>Abra o link no navegador <strong>Safari</strong></li>
+            <li>Toque em <strong>Compartilhar ⬆️</strong> → <strong>Adicionar à Tela de Início</strong></li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="rod">
+        <span id="txtFoot">Acesso livre para a membresia · Somente leitura · Atualização automática</span>
+        <i id="txtVerse">"Tudo o que fizerem, façam de todo o coração, como para o Senhor." — Colossenses 3:23</i>
+      </div>
+    </div>
+  </div>
+
+  <script src="../shared/config.js"></script>
+  <script src="../shared/core.js"></script>
+  <script src="../shared/qrcode-mini.js"></script>
+  <script>
+    (async function () {
+      const inp = document.getElementById('inpUrl');
+      let brandDark = '#58100E';
+
+      function renderQR(url) {
+        const clean = (url || '').trim() || window.location.origin + '/';
+        document.getElementById('qrBox').innerHTML = QRMini.toSVG(clean, brandDark);
+        document.getElementById('txtLink').textContent = clean.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+      }
+
+      inp.addEventListener('input', () => renderQR(inp.value));
+
+      const orgSlug = IBJP.getOrgSlug();
+      document.getElementById('lnkPub').href = IBJP.withOrg('../', orgSlug);
+      document.getElementById('lnkAdmin').href = IBJP.withOrg('../admin/', orgSlug);
+
+      const defaultUrl = IBJP.buildOrgUrl('', orgSlug);
+      inp.value = defaultUrl;
+      renderQR(defaultUrl);
+
+      try {
+        const data = await IBJP.apiGet('public');
+        const s = data.settings || {};
+        IBJP.applyBranding(s);
+        brandDark = s.primaryDark || '#58100E';
+        const short = s.shortName || orgSlug.toUpperCase();
+        const church = s.churchName || short;
+        document.title = `Cartaz A4 — Calendário ${short}`;
+        document.getElementById('txtCity').textContent = `${(s.cityState || '').toUpperCase()} · ${church.toUpperCase()}`;
+        document.getElementById('txtTitle').innerHTML = `Calendário ${IBJP.escH(short)}<br>no seu Celular`;
+        const footExtra = [s.address, s.regularServices].filter(Boolean).join(' · ');
+        if (footExtra) document.getElementById('txtFoot').textContent = `${footExtra} · Acesso livre para a membresia`;
+        document.getElementById('txtVerse').textContent = s.verse || '';
+        const fallbackMono = IBJP.makeMonogramIconDataUrl(short, s.primaryColor, 512);
+        document.getElementById('imgLogoTopo').src = s.logoLight
+          ? (s.logoLight.startsWith('http') || s.logoLight.startsWith('data:') ? s.logoLight : '../' + s.logoLight)
+          : fallbackMono;
+        document.getElementById('imgLogoQr').src = s.logoSquare
+          ? (s.logoSquare.startsWith('http') || s.logoSquare.startsWith('data:') ? s.logoSquare : '../' + s.logoSquare)
+          : fallbackMono;
+        if (Array.isArray(data.layers) && data.layers.length) {
+          document.getElementById('layerChips').innerHTML = data.layers.map(l => `<span>${IBJP.escH(l.short || l.name)}</span>`).join('');
+        }
+        const urlFinal = s.publicUrl || defaultUrl;
+        inp.value = urlFinal;
+        renderQR(urlFinal);
+      } catch (e) {
+        // segue com valores padrão
+      }
+    })();
+  </script>
+</body>
+</html>

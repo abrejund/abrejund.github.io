@@ -1,0 +1,32 @@
+{
+  "name": "Calendário ABREJUND — Portal Regional de Agendas Batistas",
+  "short_name": "Agenda ABREJUND",
+  "description": "Hub Regional de Agendas Batistas (ABREJUND, IBJP, OPBB, CBESP e Igrejas Coirmãs).",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#003560",
+  "theme_color": "#005A9C",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

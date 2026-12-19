@@ -1,0 +1,973 @@
+/**
+ * Motor compartilhado — Calendário & Agenda Ministerial IBJP (White-Label CBB)
+ * Usado pelo App Público PWA, Painel Administrativo e Cartaz A4.
+ */
+(function (global) {
+  'use strict';
+
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const MESES_CURTO = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  const DIAS_CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function semAc(s) {
+    return String(s == null ? '' : s)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function escH(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function todayISO() {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function parseISO(iso) {
+    if (!iso) return null;
+    const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function toISO(date) {
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  function addDays(iso, days) {
+    const d = parseISO(iso);
+    d.setDate(d.getDate() + days);
+    return toISO(d);
+  }
+
+  function daysDiff(isoA, isoB) {
+    const a = parseISO(isoA);
+    const b = parseISO(isoB);
+    return Math.round((b - a) / 86400000);
+  }
+
+  function weekday(iso) {
+    return parseISO(iso).getDay();
+  }
+
+  function fmtDateBR(iso) {
+    if (!iso) return '';
+    const [y, m, d] = iso.slice(0, 10).split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function fmtDayShort(iso) {
+    if (!iso) return '';
+    const d = parseISO(iso);
+    return `${DIAS_CURTO[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  }
+
+  function fmtDateRange(ev) {
+    if (!ev.endDate || ev.endDate === ev.startDate) {
+      return `${fmtDayShort(ev.startDate)}/${ev.startDate.slice(0, 4)}`;
+    }
+    return `${fmtDateBR(ev.startDate)} a ${fmtDateBR(ev.endDate)}`;
+  }
+
+  function fmtTimeRange(ev) {
+    if (ev.allDay || !ev.startTime) return 'Dia inteiro';
+    return ev.endTime ? `${ev.startTime} – ${ev.endTime}` : ev.startTime;
+  }
+
+  function timeToMin(t) {
+    if (!t) return null;
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(t).trim());
+    return m ? (+m[1]) * 60 + (+m[2]) : null;
+  }
+
+  function timesOverlap(evA, evB) {
+    if (evA.allDay || evB.allDay || !evA.startTime || !evB.startTime) return true;
+    const a1 = timeToMin(evA.startTime);
+    const a2 = timeToMin(evA.endTime) ?? (a1 + 90);
+    const b1 = timeToMin(evB.startTime);
+    const b2 = timeToMin(evB.endTime) ?? (b1 + 90);
+    return a1 < b2 && b1 < a2;
+  }
+
+  function datesOverlap(evA, evB) {
+    const aEnd = evA.endDate || evA.startDate;
+    const bEnd = evB.endDate || evB.startDate;
+    return evA.startDate <= bEnd && evB.startDate <= aEnd;
+  }
+
+  function expandEventDays(ev) {
+    const days = [];
+    const end = ev.endDate && ev.endDate >= ev.startDate ? ev.endDate : ev.startDate;
+    let cur = ev.startDate;
+    let guard = 0;
+    while (cur <= end && guard < 60) {
+      days.push(cur);
+      cur = addDays(cur, 1);
+      guard++;
+    }
+    return days;
+  }
+
+  function countdownLabel(iso, refISO) {
+    const diff = daysDiff(refISO || todayISO(), iso);
+    if (diff < 0) return `há ${Math.abs(diff)}d`;
+    if (diff === 0) return 'HOJE';
+    if (diff === 1) return 'AMANHÃ';
+    return `em ${diff} dias`;
+  }
+
+  // ── WHITE-LABEL BRANDING DINÂMICO ──
+  function hexToRgb(hex) {
+    const h = String(hex || '#8B1E1A').replace('#', '');
+    const full = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+    const n = parseInt(full, 16);
+    if (Number.isNaN(n)) return [139, 30, 26];
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  function darkenHex(hex, ratio) {
+    const [r, g, b] = hexToRgb(hex);
+    const f = Math.max(0, 1 - ratio);
+    return '#' + [r, g, b].map(v => pad(Math.round(v * f).toString(16))).join('');
+  }
+
+  function applyBranding(settings) {
+    if (!settings) return;
+    const root = document.documentElement;
+    const pri = settings.primaryColor || '#8B1E1A';
+    const dark = settings.primaryDark || darkenHex(pri, 0.36);
+    const acc = settings.accentColor || '#DF5A2B';
+    root.style.setProperty('--brand', pri);
+    root.style.setProperty('--brand-dark', dark);
+    root.style.setProperty('--brand-accent', acc);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', pri);
+  }
+
+  // ── LOOKUP HELPERS ──
+  function getPrimaryLayerId(layers) {
+    const arr = Array.isArray(layers) ? layers : [];
+    const marked = arr.find(l => l && l.isPrimary);
+    if (marked) return marked.id;
+    return (arr[0] && arr[0].id) || 'IBJP';
+  }
+
+  function buildLookup(data) {
+    const ministries = new Map((data.ministries || []).map(m => [m.id, m]));
+    const spaces = new Map((data.spaces || []).map(s => [s.id, s]));
+    const layers = new Map((data.layers || []).map(l => [l.id, l]));
+    const primaryLayerId = getPrimaryLayerId(data.layers);
+    return {
+      ministries,
+      spaces,
+      layers,
+      primaryLayerId,
+      isPrimaryLayer(layerId) { return !layerId || layerId === primaryLayerId; },
+      ministry(id) { return ministries.get(id) || { id: id || '', name: id || 'Geral', color: '#64748B', leader: '' }; },
+      space(id) { return spaces.get(id) || { id: id || '', name: id || 'A definir', exclusive: false }; },
+      layer(id) { return layers.get(id) || { id: id || primaryLayerId, name: id || primaryLayerId, short: id || primaryLayerId, color: '#8B1E1A' }; },
+      eventColor(ev) {
+        if (ev.layer && ev.layer !== primaryLayerId) {
+          const lay = layers.get(ev.layer);
+          if (lay && lay.color) return lay.color;
+        }
+        const min = ministries.get(ev.ministryId);
+        return (min && min.color) || '#8B1E1A';
+      },
+      eventLocation(ev) {
+        const sp = spaces.get(ev.spaceId);
+        if (ev.locationText) {
+          return sp && sp.id !== 'externo-outro' ? `${sp.name} · ${ev.locationText}` : ev.locationText;
+        }
+        return sp ? sp.name : 'A definir';
+      }
+    };
+  }
+
+  // ── MOTOR DE CONFLITOS (Vermelho = espaço físico | Amarelo = atenção externa ou equipe crítica) ──
+  function analyzeConflicts(events, spaces, layers, settings) {
+    const active = (events || []).filter(e => e && e.status !== 'Cancelado');
+    const spaceMap = new Map((spaces || []).map(s => [s.id, s]));
+    const layerMap = new Map((layers || []).map(l => [l.id, l]));
+    const primaryId = getPrimaryLayerId(layers);
+    const primaryShort = (layerMap.get(primaryId) && layerMap.get(primaryId).short) || primaryId;
+    const externalAlertLayers = new Set((settings && settings.conflictAlertExternalLayers) || (layers || []).filter(l => l.id !== primaryId).map(l => l.id));
+    const criticalMins = new Set((settings && settings.criticalMinistries) || ['louvor', 'midia']);
+
+    const byId = {};
+    active.forEach(e => { byId[e.id] = { level: 'ok', conflicts: [], attentions: [] }; });
+
+    const conflictPairs = [];
+    const attentionItems = [];
+
+    for (let i = 0; i < active.length; i++) {
+      const a = active[i];
+      for (let j = i + 1; j < active.length; j++) {
+        const b = active[j];
+        if (!datesOverlap(a, b)) continue;
+
+        // 1. Conflito VERMELHO: mesmo espaço físico exclusivo no mesmo dia e horário
+        const spA = spaceMap.get(a.spaceId);
+        if (a.spaceId && a.spaceId === b.spaceId && spA && spA.exclusive && timesOverlap(a, b)) {
+          const msg = `Choque no espaço "${spA.name}" com "${b.title}" (${fmtTimeRange(b)})`;
+          const msgB = `Choque no espaço "${spA.name}" com "${a.title}" (${fmtTimeRange(a)})`;
+          byId[a.id].level = 'conflict';
+          byId[b.id].level = 'conflict';
+          byId[a.id].conflicts.push({ otherId: b.id, message: msg });
+          byId[b.id].conflicts.push({ otherId: a.id, message: msgB });
+          conflictPairs.push({
+            date: a.startDate >= b.startDate ? a.startDate : b.startDate,
+            spaceName: spA.name,
+            a, b,
+            message: `${fmtDateBR(a.startDate >= b.startDate ? a.startDate : b.startDate)} · ${spA.name}: "${a.title}" × "${b.title}"`
+          });
+          continue;
+        }
+
+        // 2. Atenção AMARELA (A): evento da camada principal coincidindo com agenda externa cooperativa relevante
+        const aLocal = !a.layer || a.layer === primaryId;
+        const bLocal = !b.layer || b.layer === primaryId;
+        if (aLocal !== bLocal) {
+          const localEv = aLocal ? a : b;
+          const extEv = aLocal ? b : a;
+          const extLayer = layerMap.get(extEv.layer);
+          const isSubstantiveExt = !extEv.allDay || (extEv.endDate && extEv.endDate > extEv.startDate) || /assembleia|conselho|congresso|acampamento|retiro|conferencia|reuniao|interjuba|encontro|seminario/i.test(semAc(extEv.title));
+          if ((externalAlertLayers.has(extEv.layer) || extEv.layer !== primaryId) && isSubstantiveExt && localEv.visibility !== 'interno') {
+            const label = extLayer ? extLayer.short : extEv.layer;
+            const msg = `Coincide com agenda ${label}: "${extEv.title}"`;
+            if (byId[localEv.id].level !== 'conflict') byId[localEv.id].level = 'attention';
+            byId[localEv.id].attentions.push({ otherId: extEv.id, message: msg });
+            attentionItems.push({
+              date: localEv.startDate,
+              kind: 'externo',
+              event: localEv,
+              other: extEv,
+              message: `${fmtDateBR(localEv.startDate)} · ${primaryShort} "${localEv.title}" coincide com ${label} ("${extEv.title}")`
+            });
+          }
+        }
+
+        // 3. Atenção AMARELA (B): sobrecarga de equipe (2 eventos IBJP simultâneos precisando de Mídia/Louvor)
+        if (aLocal && bLocal && timesOverlap(a, b) && a.spaceId !== 'online' && b.spaceId !== 'online') {
+          const needA = a.requiresMedia || criticalMins.has(a.ministryId);
+          const needB = b.requiresMedia || criticalMins.has(b.ministryId);
+          if (needA && needB && a.spaceId !== b.spaceId) {
+            const msgA = `Sobrecarga de Mídia/Louvor no mesmo horário com "${b.title}"`;
+            const msgB = `Sobrecarga de Mídia/Louvor no mesmo horário com "${a.title}"`;
+            if (byId[a.id].level !== 'conflict') byId[a.id].level = 'attention';
+            if (byId[b.id].level !== 'conflict') byId[b.id].level = 'attention';
+            byId[a.id].attentions.push({ otherId: b.id, message: msgA });
+            byId[b.id].attentions.push({ otherId: a.id, message: msgB });
+            attentionItems.push({
+              date: a.startDate,
+              kind: 'equipe',
+              event: a,
+              other: b,
+              message: `${fmtDateBR(a.startDate)} · Equipe Mídia/Louvor dividida entre "${a.title}" e "${b.title}"`
+            });
+          }
+        }
+      }
+    }
+
+    const pending = active.filter(e => e.status === 'Pre-agendado');
+    return { byId, conflicts: conflictPairs, attentions: attentionItems, pending };
+  }
+
+  // Checa conflito em tempo real para um evento em edição/cadastro
+  function checkSingleEventConflict(candidate, allEvents, spaces, layers, settings) {
+    const tmpId = candidate.id || '__candidate__';
+    const draft = Object.assign({}, candidate, { id: tmpId });
+    const list = (allEvents || []).filter(e => e.id !== tmpId).concat([draft]);
+    const res = analyzeConflicts(list, spaces, layers, settings);
+    return res.byId[tmpId] || { level: 'ok', conflicts: [], attentions: [] };
+  }
+
+  // ── GERADOR DE RECORRÊNCIA ──
+  function expandRecurrence(baseEvent, rec) {
+    if (!rec || !rec.type || rec.type === 'nenhuma') return [baseEvent];
+    const count = Math.min(52, Math.max(1, Number(rec.count) || 4));
+    const until = rec.until || '';
+    const durDays = baseEvent.endDate && baseEvent.endDate > baseEvent.startDate
+      ? daysDiff(baseEvent.startDate, baseEvent.endDate) : 0;
+    const out = [];
+    const baseDate = parseISO(baseEvent.startDate);
+    const wd = baseDate.getDay();
+    const nth = Math.ceil(baseDate.getDate() / 7); // 1º, 2º, 3º, 4º dia da semana no mês
+
+    for (let i = 0; i < count; i++) {
+      let cur;
+      if (rec.type === 'semanal') {
+        cur = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + i * 7);
+      } else if (rec.type === 'quinzenal') {
+        cur = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + i * 14);
+      } else if (rec.type === 'mensal-dia') {
+        const y = baseDate.getFullYear();
+        const m = baseDate.getMonth() + i;
+        const maxD = new Date(y, m + 1, 0).getDate();
+        cur = new Date(y, m, Math.min(baseDate.getDate(), maxD));
+      } else if (rec.type === 'mensal-semana') {
+        const y = baseDate.getFullYear();
+        const m = baseDate.getMonth() + i;
+        const firstOfMonth = new Date(y, m, 1);
+        const offset = (wd - firstOfMonth.getDay() + 7) % 7;
+        let dayNum = 1 + offset + (nth - 1) * 7;
+        const maxD = new Date(y, m + 1, 0).getDate();
+        if (dayNum > maxD) dayNum -= 7;
+        cur = new Date(y, m, dayNum);
+      } else {
+        cur = baseDate;
+      }
+      const iso = toISO(cur);
+      if (until && iso > until) break;
+      out.push(Object.assign({}, baseEvent, {
+        id: i === 0 ? baseEvent.id : '',
+        startDate: iso,
+        endDate: durDays ? addDays(iso, durDays) : iso
+      }));
+    }
+    return out;
+  }
+
+  // ── EXPORTAR .ICS (Google Calendar / Apple / Outlook) ──
+  function icsEscape(s) {
+    return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  }
+
+  function downloadICS(ev, settings, lookup) {
+    const uid = `${ev.id || Date.now()}@${semAc((settings && settings.shortName) || 'ibjp')}.calendar`;
+    const now = new Date();
+    const stamp = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}T${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}Z`;
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      `PRODID:-//${(settings && settings.shortName) || 'IBJP'}//Agenda Ministerial//PT-BR`,
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      `DTSTAMP:${stamp}`
+    ];
+
+    if (ev.allDay || !ev.startTime) {
+      const d1 = ev.startDate.replace(/-/g, '');
+      const d2 = addDays(ev.endDate || ev.startDate, 1).replace(/-/g, '');
+      lines.push(`DTSTART;VALUE=DATE:${d1}`);
+      lines.push(`DTEND;VALUE=DATE:${d2}`);
+    } else {
+      const d1 = ev.startDate.replace(/-/g, '');
+      const d2 = (ev.endDate || ev.startDate).replace(/-/g, '');
+      const t1 = ev.startTime.replace(':', '') + '00';
+      const t2 = (ev.endTime || ev.startTime).replace(':', '') + '00';
+      lines.push(`DTSTART;TZID=America/Sao_Paulo:${d1}T${t1}`);
+      lines.push(`DTEND;TZID=America/Sao_Paulo:${d2}T${t2}`);
+    }
+
+    const min = lookup.ministry(ev.ministryId);
+    const lay = lookup.layer(ev.layer);
+    const loc = lookup.eventLocation(ev);
+    const descParts = [
+      `Instituição: ${lay.name}`,
+      `Ministério: ${min.name}`,
+      ev.description || '',
+      settings && settings.churchName ? `${settings.churchName} — ${settings.cityState || ''}` : ''
+    ].filter(Boolean);
+
+    lines.push(`SUMMARY:${icsEscape(ev.title)}`);
+    lines.push(`LOCATION:${icsEscape(loc)}`);
+    lines.push(`DESCRIPTION:${icsEscape(descParts.join('\n'))}`);
+    lines.push(`STATUS:${ev.status === 'Cancelado' ? 'CANCELLED' : (ev.status === 'Pre-agendado' ? 'TENTATIVE' : 'CONFIRMED')}`);
+    lines.push('END:VEVENT', 'END:VCALENDAR');
+
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${semAc(ev.title).replace(/[^a-z0-9]+/g, '-').slice(0, 40)}-${ev.startDate}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+
+  // ── MULTI-ORGANIZAÇÃO (?org=slug) & PWA DINÂMICO ──
+  function getDefaultOrgSlug() {
+    return (global.IBJP_CONFIG && global.IBJP_CONFIG.DEFAULT_ORG) || 'abrejund';
+  }
+
+  function getOrgSlug() {
+    const params = new URLSearchParams(window.location.search);
+    const raw = (params.get('org') || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+    return raw || getDefaultOrgSlug();
+  }
+
+  function withOrg(relPath, slug) {
+    const targetSlug = (slug || getOrgSlug()).toLowerCase();
+    const defSlug = getDefaultOrgSlug().toLowerCase();
+    const parts = String(relPath || './').split('#');
+    const hash = parts.length > 1 ? '#' + parts.slice(1).join('#') : '';
+    const baseAndQs = parts[0].split('?');
+    const path = baseAndQs[0];
+    const qs = new URLSearchParams(baseAndQs[1] || '');
+    if (targetSlug && targetSlug !== defSlug) qs.set('org', targetSlug);
+    else qs.delete('org');
+    const qStr = qs.toString();
+    return path + (qStr ? '?' + qStr : '') + hash;
+  }
+
+  function buildOrgUrl(subpath, slug) {
+    const rootPath = window.location.pathname.replace(/\/(admin|cartaz|telao)(\/.*)?$/, '/');
+    const cleanRoot = rootPath.endsWith('/') ? rootPath : rootPath + '/';
+    const cleanSub = String(subpath || '').replace(/^\/+/, '');
+    const full = `${window.location.origin}${cleanRoot}${cleanSub}`;
+    return withOrg(full, slug);
+  }
+
+  function makeMonogramIconDataUrl(shortName, colorHex, size) {
+    try {
+      const s = size || 512;
+      const cv = document.createElement('canvas');
+      cv.width = s;
+      cv.height = s;
+      const ctx = cv.getContext('2d');
+      const bg = colorHex || '#1D4ED8';
+      const dark = darkenHex(bg, 0.25);
+      const grd = ctx.createLinearGradient(0, 0, s, s);
+      grd.addColorStop(0, dark);
+      grd.addColorStop(1, bg);
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = Math.round(s * 0.03);
+      ctx.strokeRect(s * 0.08, s * 0.08, s * 0.84, s * 0.84);
+      const txt = String(shortName || 'AG').slice(0, 5).toUpperCase();
+      const fontSize = Math.round(s * (txt.length <= 3 ? 0.34 : txt.length === 4 ? 0.27 : 0.21));
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `800 ${fontSize}px Poppins, Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, s / 2, s / 2 + s * 0.02);
+      return cv.toDataURL('image/png');
+    } catch {
+      return '';
+    }
+  }
+
+  let _pwaManifestBlobUrl = null;
+  function applyDynamicPWA(settings, slug) {
+    if (!settings) return;
+    const orgSlug = (slug || getOrgSlug()).toLowerCase();
+    const shortName = settings.shortName || orgSlug.toUpperCase();
+    const fullName = settings.churchName || `Calendário ${shortName}`;
+    const themeColor = settings.primaryColor || '#1D4ED8';
+    const startUrl = buildOrgUrl('', orgSlug);
+    const scopeUrl = buildOrgUrl('', getDefaultOrgSlug()).split('?')[0];
+
+    let icon512 = '';
+    if (settings.logoSquare) {
+      try {
+        const cleanLogo = String(settings.logoSquare).replace(/^\.\.\//, '');
+        icon512 = new URL(cleanLogo, scopeUrl).href;
+      } catch {
+        icon512 = '';
+      }
+    }
+    if (!icon512) icon512 = makeMonogramIconDataUrl(shortName, themeColor, 512);
+
+    // Atualiza meta tags para Android e iPhone (Safari)
+    const setMeta = (name, val) => {
+      let el = document.querySelector(`meta[name="${name}"]`);
+      if (!el) { el = document.createElement('meta'); el.name = name; document.head.appendChild(el); }
+      el.content = val;
+    };
+    setMeta('theme-color', themeColor);
+    setMeta('apple-mobile-web-app-title', shortName);
+
+    if (icon512) {
+      let appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+      if (appleIcon) appleIcon.href = icon512;
+      let fav = document.querySelector('link[rel="icon"]');
+      if (fav) fav.href = icon512;
+    }
+
+    // Gera manifest.webmanifest dinâmico com start_url apontando para ?org=<slug>
+    try {
+      const manifest = {
+        id: startUrl,
+        name: `Calendário ${shortName} — ${fullName}`,
+        short_name: `Agenda ${shortName}`,
+        description: `Calendário Ministerial e Programação Oficial — ${fullName}`,
+        start_url: startUrl,
+        scope: scopeUrl,
+        display: 'standalone',
+        orientation: 'portrait-primary',
+        background_color: '#F5F7FA',
+        theme_color: themeColor,
+        lang: 'pt-BR',
+        icons: icon512 ? [
+          { src: icon512, sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+        ] : []
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      if (_pwaManifestBlobUrl) URL.revokeObjectURL(_pwaManifestBlobUrl);
+      _pwaManifestBlobUrl = URL.createObjectURL(blob);
+      let link = document.querySelector('link[rel="manifest"]');
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'manifest';
+        document.head.appendChild(link);
+      }
+      link.href = _pwaManifestBlobUrl;
+    } catch (_) {}
+  }
+
+  // ── WHATSAPP EM 1 CLIQUE ──
+  function getPublicUrl(settings, slug) {
+    if (settings && settings.publicUrl) return settings.publicUrl;
+    return buildOrgUrl('', slug);
+  }
+
+  function buildWhatsAppEventText(ev, settings, lookup) {
+    const short = (settings && settings.shortName) || 'IBJP';
+    const lay = lookup.layer(ev.layer);
+    const min = lookup.ministry(ev.ministryId);
+    const loc = lookup.eventLocation(ev);
+    const statusTag = ev.status === 'Pre-agendado' ? ' *(Pré-agendado)*' : '';
+    const lines = [
+      `📅 *${ev.title}*${statusTag}`,
+      `🏛️ ${lay.name} · ${min.name}`,
+      `🗓️ ${fmtDateRange(ev)} · ⏰ ${fmtTimeRange(ev)}`,
+      `📍 ${loc}`
+    ];
+    if (ev.description) lines.push('', ev.description);
+    lines.push('', `📲 Agenda completa da ${short}: ${getPublicUrl(settings)}`);
+    return lines.join('\n');
+  }
+
+  function buildWhatsAppWeekText(events, settings, lookup, refDateISO) {
+    const short = (settings && settings.shortName) || 'IBJP';
+    const church = (settings && settings.churchName) || 'Igreja Batista no Jardim Paulista';
+    const base = refDateISO || todayISO();
+    const end = addDays(base, 6);
+    const list = (events || [])
+      .filter(e => e.status !== 'Cancelado' && e.visibility !== 'interno' && (e.endDate || e.startDate) >= base && e.startDate <= end)
+      .sort((a, b) => (a.startDate + (a.startTime || '')).localeCompare(b.startDate + (b.startTime || '')));
+
+    const mTheme = settings && settings.monthlyThemes && settings.monthlyThemes[String(Number(base.slice(5, 7)))];
+    const lines = [
+      `⛪ *${church} (${short})*`,
+      `📆 *Programação da Semana* (${fmtDateBR(base)} a ${fmtDateBR(end)})`
+    ];
+    if (mTheme) lines.push(`✨ _${mTheme}_`);
+    lines.push('');
+
+    if (!list.length) {
+      lines.push('Nenhum evento especial cadastrado para esta semana além dos cultos regulares.');
+    } else {
+      list.forEach(ev => {
+        const min = lookup.ministry(ev.ministryId);
+        const layTag = ev.layer && !lookup.isPrimaryLayer(ev.layer) ? ` [${lookup.layer(ev.layer).short}]` : '';
+        const hora = ev.allDay || !ev.startTime ? 'Dia inteiro' : ev.startTime;
+        lines.push(`• *${fmtDayShort(ev.startDate)}* · ${hora} — *${ev.title}*${layTag}`);
+        lines.push(`  _${min.name} · ${lookup.eventLocation(ev)}_`);
+      });
+    }
+    lines.push('', (settings && settings.integrations && settings.integrations.whatsappFooter) || `📲 Confira o calendário completo da ${short}:`, getPublicUrl(settings));
+    return lines.join('\n');
+  }
+
+  function openWhatsApp(text) {
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  }
+
+  // ── EXPORTAR EXCEL (.xlsx estilizado via ExcelJS/XLSX ou fallback rico .xls) ──
+  async function exportXLSX(events, settings, lookup, filterLabel) {
+    const church = (settings && settings.churchName) || 'Igreja Batista no Jardim Paulista';
+    const short = (settings && settings.shortName) || 'IBJP';
+    const brandHex = (settings && settings.primaryColor || '#8B1E1A').replace('#', '');
+    const sorted = (events || []).slice().sort((a, b) => (a.startDate + (a.startTime || '')).localeCompare(b.startDate + (b.startTime || '')));
+
+    const rows = sorted.map(ev => ({
+      Data: fmtDateBR(ev.startDate),
+      Fim: ev.endDate && ev.endDate !== ev.startDate ? fmtDateBR(ev.endDate) : fmtDateBR(ev.startDate),
+      Dia: DIAS_SEM[weekday(ev.startDate)],
+      Horario: fmtTimeRange(ev),
+      Evento: ev.title,
+      Origem: lookup.layer(ev.layer).name,
+      Ministerio: lookup.ministry(ev.ministryId).name,
+      Espaco: lookup.eventLocation(ev),
+      Status: ev.status === 'Pre-agendado' ? 'Pré-agendado' : ev.status,
+      Descricao: ev.description || ''
+    }));
+
+    // Tenta usar ExcelJS (se carregado na página) para gerar .xlsx nativo estilizado com as cores da IBJP
+    if (global.ExcelJS) {
+      const wb = new global.ExcelJS.Workbook();
+      wb.creator = church;
+      wb.created = new Date();
+      const ws = wb.addWorksheet(`Calendário ${short}`, { views: [{ state: 'frozen', ySplit: 4 }] });
+
+      ws.mergeCells('A1:J1');
+      const c1 = ws.getCell('A1');
+      c1.value = `${church.toUpperCase()} (${short}) — CALENDÁRIO MINISTERIAL`;
+      c1.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+      c1.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + brandHex } };
+      c1.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      ws.getRow(1).height = 30;
+
+      ws.mergeCells('A2:J2');
+      const c2 = ws.getCell('A2');
+      c2.value = `Filtro: ${filterLabel || 'Todos os eventos'} · Total: ${rows.length} evento(s) · Gerado em ${new Date().toLocaleString('pt-BR')}`;
+      c2.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF475467' } };
+      c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      ws.getRow(2).height = 20;
+
+      const headers = ['Data Início', 'Data Fim', 'Dia', 'Horário', 'Evento', 'Origem / Camada', 'Ministério', 'Espaço / Local', 'Status', 'Descrição'];
+      const hr = ws.getRow(4);
+      headers.forEach((h, idx) => {
+        const cell = hr.getCell(idx + 1);
+        cell.value = h;
+        cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + darkenHex('#' + brandHex, 0.25).replace('#', '') } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      });
+      hr.height = 24;
+
+      rows.forEach((r, i) => {
+        const row = ws.addRow([r.Data, r.Fim, r.Dia, r.Horario, r.Evento, r.Origem, r.Ministerio, r.Espaco, r.Status, r.Descricao]);
+        row.font = { name: 'Calibri', size: 10 };
+        if (i % 2 === 1) {
+          row.eachCell(cell => {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF9FAFB' } };
+          });
+        }
+        const statusCell = row.getCell(9);
+        if (r.Status === 'Pré-agendado') {
+          statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+          statusCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF92400E' } };
+        } else if (r.Status === 'Confirmado') {
+          statusCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+          statusCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF166534' } };
+        }
+        row.eachCell(cell => {
+          cell.border = { bottom: { style: 'thin', color: { argb: 'FFE5E7EB' } } };
+          cell.alignment = { vertical: 'middle', wrapText: true };
+        });
+      });
+
+      ws.columns = [
+        { width: 13 }, { width: 13 }, { width: 12 }, { width: 14 },
+        { width: 38 }, { width: 18 }, { width: 24 }, { width: 26 },
+        { width: 15 }, { width: 36 }
+      ];
+
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Calendario-${semAc(short)}-${todayISO()}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+      return;
+    }
+
+    // Fallback offline estilizado compatível com Excel
+    const thStyle = `background:#${brandHex};color:#fff;font-weight:bold;padding:6px 8px;border:1px solid #ccc;`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"></head><body>
+      <table>
+        <tr><th colspan="10" style="background:#${brandHex};color:#fff;font-size:15px;padding:10px;text-align:left">${escH(church)} (${escH(short)}) — Calendário Ministerial</th></tr>
+        <tr><td colspan="10" style="padding:6px;color:#555">${escH(filterLabel || 'Todos os eventos')} · ${rows.length} evento(s)</td></tr>
+        <tr>
+          <th style="${thStyle}">Data Início</th><th style="${thStyle}">Data Fim</th><th style="${thStyle}">Dia</th>
+          <th style="${thStyle}">Horário</th><th style="${thStyle}">Evento</th><th style="${thStyle}">Origem</th>
+          <th style="${thStyle}">Ministério</th><th style="${thStyle}">Espaço / Local</th><th style="${thStyle}">Status</th><th style="${thStyle}">Descrição</th>
+        </tr>
+        ${rows.map(r => `<tr>
+          <td>${escH(r.Data)}</td><td>${escH(r.Fim)}</td><td>${escH(r.Dia)}</td><td>${escH(r.Horario)}</td>
+          <td><b>${escH(r.Evento)}</b></td><td>${escH(r.Origem)}</td><td>${escH(r.Ministerio)}</td>
+          <td>${escH(r.Espaco)}</td><td>${escH(r.Status)}</td><td>${escH(r.Descricao)}</td>
+        </tr>`).join('')}
+      </table></body></html>`;
+    const blob = new Blob(['\ufeff' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Calendario-${semAc(short)}-${todayISO()}.xls`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  }
+
+  // ── IMPRESSÃO / PDF (A4 Paisagem para mural/reunião OU Vertical Mobile para WhatsApp) ──
+  function printCalendarPDF(events, settings, lookup, mode, filterLabel) {
+    const church = (settings && settings.churchName) || 'Igreja Batista no Jardim Paulista';
+    const short = (settings && settings.shortName) || 'IBJP';
+    const pri = (settings && settings.primaryColor) || '#8B1E1A';
+    const dark = (settings && settings.primaryDark) || '#58100E';
+    const logoSrc = new URL((settings && settings.logoDark) || '../assets/logo-escuro.png', window.location.href).href;
+    const sorted = (events || []).slice().sort((a, b) => (a.startDate + (a.startTime || '')).localeCompare(b.startDate + (b.startTime || '')));
+
+    // Agrupa por Mês/Ano
+    const byMonth = new Map();
+    sorted.forEach(ev => {
+      const k = ev.startDate.slice(0, 7);
+      if (!byMonth.has(k)) byMonth.set(k, []);
+      byMonth.get(k).push(ev);
+    });
+
+    const isMobile = mode === 'mobile';
+    const pageRule = isMobile
+      ? '@page { size: 108mm 192mm; margin: 6mm; }'
+      : '@page { size: A4 landscape; margin: 10mm; }';
+
+    const sectionsHtml = [...byMonth.entries()].map(([ym, list]) => {
+      const [y, m] = ym.split('-').map(Number);
+      const theme = settings && settings.monthlyThemes && settings.monthlyThemes[String(m)];
+      if (isMobile) {
+        return `<section class="m-sec">
+          <div class="m-head">
+            <h2>${MESES[m - 1]} ${y}</h2>
+            ${theme ? `<p>${escH(theme)}</p>` : ''}
+          </div>
+          ${list.map(ev => {
+            const col = lookup.eventColor(ev);
+            const lay = lookup.layer(ev.layer);
+            const min = lookup.ministry(ev.ministryId);
+            return `<div class="m-card" style="border-left-color:${col}">
+              <div class="m-dt"><b>${ev.startDate.slice(8, 10)}</b><span>${DIAS_CURTO[weekday(ev.startDate)]}</span></div>
+              <div class="m-info">
+                <div class="m-tit">${escH(ev.title)} ${ev.status === 'Pre-agendado' ? '<em class="pend">Pré-agendado</em>' : ''}</div>
+                <div class="m-meta">${escH(fmtTimeRange(ev))} · ${escH(min.name)} · ${escH(lookup.eventLocation(ev))} ${!lookup.isPrimaryLayer(ev.layer) ? `· <b>${escH(lay.short)}</b>` : ''}</div>
+              </div>
+            </div>`;
+          }).join('')}
+        </section>`;
+      }
+
+      return `<section class="a4-sec">
+        <div class="a4-mhead">
+          <h2>${MESES[m - 1]} de ${y}</h2>
+          ${theme ? `<span>${escH(theme)}</span>` : ''}
+          <b>${list.length} evento(s)</b>
+        </div>
+        <table>
+          <thead><tr>
+            <th style="width:92px">Data</th><th style="width:96px">Horário</th><th>Evento</th>
+            <th style="width:110px">Origem</th><th style="width:160px">Ministério</th>
+            <th style="width:165px">Espaço / Local</th><th style="width:95px">Status</th>
+          </tr></thead>
+          <tbody>
+            ${list.map(ev => {
+              const col = lookup.eventColor(ev);
+              const lay = lookup.layer(ev.layer);
+              const min = lookup.ministry(ev.ministryId);
+              return `<tr>
+                <td><b>${fmtDateBR(ev.startDate)}</b><div class="ds">${DIAS_CURTO[weekday(ev.startDate)]}${ev.endDate && ev.endDate !== ev.startDate ? ' → ' + fmtDateBR(ev.endDate).slice(0, 5) : ''}</div></td>
+                <td>${escH(fmtTimeRange(ev))}</td>
+                <td><b>${escH(ev.title)}</b>${ev.description ? `<div class="ds">${escH(ev.description)}</div>` : ''}</td>
+                <td><span class="pill" style="background:${lay.color}">${escH(lay.short)}</span></td>
+                <td><span class="dot" style="background:${col}"></span>${escH(min.name)}</td>
+                <td>${escH(lookup.eventLocation(ev))}</td>
+                <td><span class="st ${ev.status === 'Pre-agendado' ? 'p' : 'c'}">${ev.status === 'Pre-agendado' ? 'Pré-agendado' : ev.status}</span></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </section>`;
+    }).join('');
+
+    const w = window.open('', '_blank');
+    if (!w) {
+      alert('Permita pop-ups para abrir a visualização de impressão/PDF.');
+      return;
+    }
+    w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+      <title>PDF ${isMobile ? 'Celular' : 'A4 Paisagem'} — ${escH(church)}</title>
+      <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+      <style>
+        ${pageRule}
+        *{box-sizing:border-box}
+        body{margin:0;font-family:Poppins,Arial,sans-serif;color:#182230;background:${isMobile ? '#EEF2F6' : '#fff'};font-size:${isMobile ? '11px' : '10.5px'}}
+        .bar-print{position:sticky;top:0;background:#111827;color:#fff;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:10}
+        .bar-print button{background:${pri};color:#fff;border:0;padding:8px 16px;border-radius:8px;font:600 12px Poppins,sans-serif;cursor:pointer}
+        .wrap{max-width:${isMobile ? '420px' : '1120px'};margin:0 auto;background:#fff;padding:${isMobile ? '12px' : '16px'}}
+        .topo{background:linear-gradient(135deg,${dark},${pri});color:#fff;border-radius:14px;padding:${isMobile ? '14px' : '16px 20px'};display:flex;align-items:center;gap:14px;margin-bottom:14px}
+        .topo img{height:${isMobile ? '40px' : '48px'};width:auto;background:rgba(255,255,255,.12);padding:4px;border-radius:8px}
+        .topo h1{margin:0;font-size:${isMobile ? '15px' : '18px'};line-height:1.15}
+        .topo p{margin:3px 0 0;font-size:${isMobile ? '10px' : '11px'};opacity:.88}
+        .a4-sec{margin-bottom:16px;break-inside:avoid-page}
+        .a4-mhead{display:flex;align-items:center;gap:12px;background:#F8FAFC;border-left:4px solid ${pri};padding:6px 10px;border-radius:6px;margin-bottom:6px}
+        .a4-mhead h2{margin:0;font-size:13px;color:${dark}} .a4-mhead span{color:#475467;font-size:10.5px} .a4-mhead b{margin-left:auto;color:${pri}}
+        table{width:100%;border-collapse:collapse}
+        th{background:${dark};color:#fff;text-align:left;padding:6px 8px;font-size:9.5px;text-transform:uppercase;letter-spacing:.04em}
+        td{padding:5px 8px;border-bottom:1px solid #E5E7EB;vertical-align:top}
+        tr:nth-child(even) td{background:#FAFAFB}
+        .ds{font-size:9.5px;color:#667085}
+        .pill{display:inline-block;color:#fff;padding:1px 7px;border-radius:10px;font-size:9.5px;font-weight:600}
+        .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+        .st{display:inline-block;padding:1px 7px;border-radius:8px;font-size:9.5px;font-weight:600}
+        .st.c{background:#DCFCE7;color:#14532D} .st.p{background:#FEF3C7;color:#78350F;border:1px dashed #D97706}
+        .m-sec{margin-bottom:14px}
+        .m-head{background:${pri};color:#fff;padding:8px 12px;border-radius:10px;margin-bottom:8px}
+        .m-head h2{margin:0;font-size:13px} .m-head p{margin:2px 0 0;font-size:10px;opacity:.9}
+        .m-card{display:flex;gap:10px;align-items:center;border:1px solid #E5E7EB;border-left:4px solid ${pri};border-radius:10px;padding:7px 9px;margin-bottom:6px;break-inside:avoid}
+        .m-dt{width:34px;text-align:center;flex:none;background:#F8FAFC;border-radius:8px;padding:3px 0}
+        .m-dt b{display:block;font-size:14px;line-height:1.1;color:${dark}} .m-dt span{font-size:8.5px;text-transform:uppercase;color:#667085}
+        .m-tit{font-weight:700;font-size:11.5px} .m-meta{font-size:9.5px;color:#475467;margin-top:2px}
+        .pend{font-style:normal;background:#FEF3C7;color:#92400E;padding:0 5px;border-radius:6px;font-size:9px;margin-left:4px}
+        .rod{text-align:center;font-size:9.5px;color:#667085;margin-top:14px;padding-top:8px;border-top:1px solid #E5E7EB}
+        @media print { .bar-print{display:none!important} body{background:#fff} .wrap{padding:0;max-width:none} }
+      </style></head><body>
+      <div class="bar-print">
+        <span>Visualização de Impressão / PDF (${isMobile ? 'Vertical para Celular / WhatsApp' : 'A4 Paisagem — Liderança / Mural'}) · ${sorted.length} evento(s)</span>
+        <button onclick="window.print()">Imprimir / Salvar PDF</button>
+      </div>
+      <div class="wrap">
+        <div class="topo">
+          <img src="${escH(logoSrc)}" alt="${escH(short)}">
+          <div>
+            <h1>${escH(church)} (${escH(short)})</h1>
+            <p>${escH(filterLabel || 'Agenda Ministerial')} · ${sorted.length} evento(s) · ${escH((settings && settings.cityState) || '')}</p>
+          </div>
+        </div>
+        ${sectionsHtml || '<p style="text-align:center;color:#667085;padding:30px">Nenhum evento encontrado para o filtro atual.</p>'}
+        <div class="rod">${escH((settings && settings.verse) || '')} · Gerado em ${new Date().toLocaleDateString('pt-BR')}</div>
+      </div></body></html>`);
+    w.document.close();
+  }
+
+  // ── CLIENTE API UNIFICADO (Simulador Local OU Google Apps Script) ──
+  function resolveApiBase() {
+    // Em produção, a URL oficial definida em config.js prevalece (impede redirecionamento malicioso via ?api= na URL)
+    if (global.IBJP_CONFIG && global.IBJP_CONFIG.GAS_EXEC_URL) {
+      return global.IBJP_CONFIG.GAS_EXEC_URL;
+    }
+    const isLocalHost = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname || '');
+    if (isLocalHost) {
+      const params = new URLSearchParams(window.location.search);
+      const paramApi = params.get('api');
+      if (paramApi) return paramApi;
+      const saved = localStorage.getItem('ibjp-api-url');
+      if (saved) return saved;
+    }
+    return '/api';
+  }
+
+  function isGasUrl(url) {
+    return /script\.google\.com|script\.googleusercontent\.com/i.test(url || '');
+  }
+
+  async function apiGet(action, extraParams) {
+    const base = resolveApiBase();
+    const sep = base.includes('?') ? '&' : '?';
+    const paramsObj = Object.assign({ action, org: getOrgSlug() }, extraParams || {});
+    const qs = new URLSearchParams(paramsObj).toString();
+    const res = await fetch(`${base}${sep}${qs}`, { method: 'GET' });
+    if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
+    const data = await res.json();
+    if (data && data.ok === false) throw new Error(data.error || 'Erro na requisição');
+    return data;
+  }
+
+  function sessionKey(slug) {
+    return `ibjp-session-token:${(slug || getOrgSlug()).toLowerCase()}`;
+  }
+
+  function getSessionToken() {
+    const k = sessionKey();
+    return sessionStorage.getItem(k) || localStorage.getItem(k) || '';
+  }
+
+  function setSessionToken(token, remember) {
+    const k = sessionKey();
+    sessionStorage.removeItem(k);
+    localStorage.removeItem(k);
+    if (!token) return;
+    if (remember) localStorage.setItem(k, token);
+    else sessionStorage.setItem(k, token);
+  }
+
+  function clearSessionToken() {
+    const k = sessionKey();
+    sessionStorage.removeItem(k);
+    localStorage.removeItem(k);
+  }
+
+  async function apiPost(action, payload, token) {
+    const base = resolveApiBase();
+    const body = JSON.stringify({
+      action,
+      org: getOrgSlug(),
+      token: token || getSessionToken(),
+      payload: payload || {}
+    });
+    // text/plain evita preflight CORS no Google Apps Script!
+    const res = await fetch(base, {
+      method: 'POST',
+      headers: { 'Content-Type': isGasUrl(base) ? 'text/plain;charset=utf-8' : 'application/json' },
+      body
+    });
+    if (!res.ok) throw new Error(`Erro HTTP ${res.status}`);
+    const data = await res.json();
+    if (data && data.ok === false) throw new Error(data.error || 'Erro ao salvar');
+    return data;
+  }
+
+  // ── TOAST VISUAL (com botão opcional Desfazer) ──
+  function toast(message, type, opts) {
+    let wrap = document.querySelector('.toast-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'toast-wrap';
+      document.body.appendChild(wrap);
+    }
+    const el = document.createElement('div');
+    el.className = `toast ${type || 'ok'}`;
+    const span = document.createElement('span');
+    span.style.flex = '1';
+    span.textContent = message;
+    el.appendChild(span);
+
+    let timer;
+    const close = () => {
+      clearTimeout(timer);
+      el.style.opacity = '0';
+      el.style.transition = 'opacity .22s';
+      setTimeout(() => el.remove(), 240);
+    };
+
+    if (opts && opts.actionLabel && typeof opts.onAction === 'function') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = opts.actionLabel;
+      btn.style.cssText = 'border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.15);color:#fff;border-radius:7px;padding:4px 10px;font:600 11.5px Poppins,sans-serif;cursor:pointer;white-space:nowrap';
+      btn.onclick = () => { close(); opts.onAction(); };
+      el.appendChild(btn);
+    }
+
+    wrap.appendChild(el);
+    const ms = (opts && opts.duration) || (opts && opts.actionLabel ? 8500 : 3400);
+    timer = setTimeout(close, ms);
+  }
+
+  global.IBJP = {
+    MESES, MESES_CURTO, DIAS_SEM, DIAS_CURTO,
+    pad, semAc, escH, todayISO, parseISO, toISO, addDays, daysDiff, weekday,
+    fmtDateBR, fmtDayShort, fmtDateRange, fmtTimeRange, timeToMin,
+    timesOverlap, datesOverlap, expandEventDays, countdownLabel,
+    applyBranding, darkenHex, getPrimaryLayerId, buildLookup,
+    getDefaultOrgSlug, getOrgSlug, withOrg, buildOrgUrl, makeMonogramIconDataUrl, applyDynamicPWA,
+    analyzeConflicts, checkSingleEventConflict, expandRecurrence,
+    downloadICS, getPublicUrl, buildWhatsAppEventText, buildWhatsAppWeekText, openWhatsApp,
+    exportXLSX, printCalendarPDF,
+    resolveApiBase, isGasUrl, getSessionToken, setSessionToken, clearSessionToken, apiGet, apiPost, toast
+  };
+})(window);

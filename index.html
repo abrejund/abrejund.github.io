@@ -1,0 +1,1478 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Calendário &amp; Agenda Ministerial — Hub Regional</title>
+  <meta name="theme-color" content="#005A9C">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Agenda Regional">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="shared/styles.css?v=2.0.0">
+  <script>
+    // Claro/Escuro automático no celular conforme aparelho (ou preferência manual do usuário)
+    (function () {
+      try {
+        var pref = localStorage.getItem('ibjp-pub-tema');
+        if (pref === 'escuro' || pref === 'claro') {
+          document.documentElement.setAttribute('data-tema', pref);
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.setAttribute('data-tema', 'escuro');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    /* ── TOPO INSTITUCIONAL IBJP ── */
+    .topo {
+      background:
+        radial-gradient(900px 260px at 88% -40%, color-mix(in srgb, var(--brand-accent) 55%, transparent), transparent 62%),
+        linear-gradient(135deg, var(--brand-dark) 0%, var(--brand) 65%, color-mix(in srgb, var(--brand) 82%, var(--brand-accent)) 100%);
+      color: #fff;
+      padding: 14px 20px 16px;
+    }
+    .topo-in {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .marca { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .marca .logo-pill {
+      height: 46px;
+      min-width: 46px;
+      background: rgba(255, 255, 255, .96);
+      border-radius: 12px;
+      padding: 4px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .24);
+      flex: none;
+    }
+    .marca .logo-pill img { height: 36px; width: auto; max-width: 110px; object-fit: contain; display: block; }
+    .marca .tit { min-width: 0; }
+    .marca h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+    .marca .sub { font-size: 11.5px; opacity: .88; margin-top: 2px; }
+
+    .topo-dir {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(255, 255, 255, .13);
+      border: 1px solid rgba(255, 255, 255, .24);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 500;
+      color: #fff;
+    }
+    .status-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .28); }
+    .status-chip.offline { background: #FEF3C7; color: #78350F; border-color: #F59E0B; }
+    .status-chip.offline .dot { background: #D97706; box-shadow: none; }
+    .topo-btn {
+      background: rgba(255, 255, 255, .14);
+      border: 1px solid rgba(255, 255, 255, .24);
+      color: #fff;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      transition: background .15s;
+    }
+    .topo-btn:hover { background: rgba(255, 255, 255, .24); color: #fff; }
+
+    /* ── BARRA STICKY DE FILTROS E VISÕES ── */
+    .ferr {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: saturate(1.4) blur(10px);
+      -webkit-backdrop-filter: saturate(1.4) blur(10px);
+      border-bottom: 1px solid var(--borda);
+    }
+    .ferr-in {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 10px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .l1, .l2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .abas {
+      display: flex;
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 2px;
+      box-shadow: var(--sombra);
+    }
+    .abas button {
+      border: 0;
+      background: none;
+      padding: 7px 13px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 12.5px;
+      color: var(--mut);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all .16s;
+    }
+    .abas button.on {
+      background: var(--brand);
+      color: #fff;
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--brand) 38%, transparent);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-radius: 12px;
+      padding: 3px;
+      box-shadow: var(--sombra);
+    }
+    .nav button {
+      border: 0;
+      background: none;
+      min-width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      font-size: 16px;
+      color: var(--brand);
+      display: grid;
+      place-items: center;
+    }
+    .nav button:hover { background: var(--brand-soft); }
+    .nav .nav-tit {
+      width: auto;
+      min-width: 150px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--txt);
+      padding: 0 8px;
+      text-align: center;
+    }
+    .nav .nav-tit small { display: block; font-size: 9.5px; font-weight: 600; color: var(--brand-accent); }
+
+    .busca {
+      position: relative;
+      flex: 1;
+      min-width: 190px;
+      max-width: 310px;
+    }
+    .busca i.bi-search {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--mut);
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .busca input {
+      width: 100%;
+      border: 1.5px solid var(--borda);
+      background: var(--input-bg);
+      border-radius: 10px;
+      padding: 7.5px 30px 7.5px 32px;
+      font-size: 12.5px;
+      outline: none;
+    }
+    .busca input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 15%, transparent); }
+    .busca .clr {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 0;
+      background: var(--borda);
+      color: var(--txt);
+      font-size: 12px;
+      display: none;
+      place-items: center;
+    }
+    .busca .clr.on { display: grid; }
+
+    .flt-sel {
+      border: 1.5px solid var(--borda);
+      background: var(--input-bg);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      max-width: 200px;
+    }
+
+    .chips {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px 0;
+      flex: 1;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex: none;
+      border: 1.5px solid var(--borda);
+      background: var(--card);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--txt2);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all .15s;
+    }
+    .chip .pt { width: 8px; height: 8px; border-radius: 50%; }
+    .chip.on { background: var(--txt); border-color: var(--txt); color: var(--card); }
+
+    /* ── CONTEÚDO PRINCIPAL ── */
+    .wrap { max-width: 1380px; margin: 0 auto; padding: 16px 20px 44px; }
+
+    /* Hero Hoje */
+    .hero {
+      border-radius: 20px;
+      padding: 20px 22px;
+      color: #fff;
+      background:
+        radial-gradient(620px 220px at 100% 0, color-mix(in srgb, var(--brand-accent) 62%, transparent), transparent 62%),
+        linear-gradient(135deg, var(--brand-dark), var(--brand));
+      box-shadow: 0 12px 30px color-mix(in srgb, var(--brand-dark) 30%, transparent);
+      margin-bottom: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -40px;
+      bottom: -60px;
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      border: 28px solid rgba(255, 255, 255, .06);
+      pointer-events: none;
+    }
+    .hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .hero .data-hoje { font-size: 12px; opacity: .88; text-transform: capitalize; font-weight: 500; }
+    .hero .tema-mes {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      background: rgba(255, 255, 255, .15);
+      border: 1px solid rgba(255, 255, 255, .24);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .hero-kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+      position: relative;
+      z-index: 1;
+    }
+    .hkpi {
+      background: rgba(255, 255, 255, .12);
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 14px;
+      padding: 10px 13px;
+    }
+    .hkpi b { display: block; font-size: 26px; font-weight: 800; line-height: 1.05; }
+    .hkpi span { font-size: 10.5px; opacity: .88; font-weight: 500; }
+
+    /* Banner tema mensal / legenda */
+    .tema-banner {
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-left: 4px solid var(--brand);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      box-shadow: var(--sombra);
+    }
+    .legenda-bar {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--mut);
+      margin-top: 10px;
+    }
+    .legenda-bar span { display: inline-flex; align-items: center; gap: 6px; }
+    .legenda-bar i.sw { display: inline-block; width: 18px; height: 10px; border-radius: 3px; }
+
+    /* Seções e cartões de evento */
+    .sec-tit {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 18px 2px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--mut);
+    }
+    .sec-tit .qtd {
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 11px;
+      color: var(--txt);
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+      gap: 10px;
+    }
+    .ev-card {
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-left: 5px solid var(--ev-c, var(--brand));
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: var(--sombra);
+      cursor: pointer;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      text-align: left;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .ev-card:hover { transform: translateY(-2px); box-shadow: var(--sombra-md); }
+    .ev-card.is-pending {
+      background-image: repeating-linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--ev-c, var(--brand)) 7%, transparent) 0 8px,
+        transparent 8px 16px
+      );
+      border-left-style: dashed;
+    }
+    .ev-card.is-conflict { border-color: #FCA5A5; border-left-color: #DC2626; }
+    .ev-card.is-attention { border-color: #FCD34D; }
+    .cal-box {
+      width: 46px;
+      flex: none;
+      text-align: center;
+      border-radius: 11px;
+      overflow: hidden;
+      border: 1px solid var(--borda);
+      background: var(--bg-subtle);
+    }
+    .cal-box .m {
+      display: block;
+      background: var(--ev-c, var(--brand));
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 0;
+      letter-spacing: .04em;
+    }
+    .cal-box .d { display: block; font-size: 18px; font-weight: 800; line-height: 1.15; padding-top: 2px; color: var(--txt); }
+    .cal-box .w { display: block; font-size: 9px; color: var(--mut); padding-bottom: 3px; text-transform: uppercase; }
+    .ev-body { flex: 1; min-width: 0; }
+    .ev-title { font-size: 13.5px; font-weight: 700; line-height: 1.25; margin-bottom: 4px; color: var(--txt); }
+    .ev-meta { font-size: 11.5px; color: var(--txt2); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+    .ev-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .cnt-pill {
+      margin-left: auto;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand-soft-tx);
+      white-space: nowrap;
+      flex: none;
+    }
+    .cnt-pill.hj { background: var(--brand); color: #fff; }
+
+    /* Grade Mensal */
+    .cal-grid-wrap {
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: var(--sombra);
+    }
+    .cal-dow {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--borda);
+    }
+    .cal-dow div {
+      padding: 9px 6px;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--mut);
+    }
+    .cal-dow div:first-child { color: var(--brand); }
+    .cal-cells {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+    .cal-cell {
+      min-height: 112px;
+      border-right: 1px solid var(--linha);
+      border-bottom: 1px solid var(--linha);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      transition: background .12s;
+    }
+    .cal-cell:nth-child(7n) { border-right: 0; }
+    .cal-cell:hover { background: var(--brand-soft); }
+    .cal-cell.out { opacity: .42; background: var(--bg-subtle); }
+    .cal-cell.hj { background: color-mix(in srgb, var(--brand) 7%, var(--card)); box-shadow: inset 0 0 0 2px var(--brand); }
+    .cal-day-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+    .cal-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .cal-cell.hj .cal-num { background: var(--brand); color: #fff; }
+    .cal-flag { font-size: 11px; }
+    .cal-more { font-size: 10.5px; font-weight: 700; color: var(--brand); padding: 1px 4px; }
+
+    /* Visão Lista — seletor de agrupamento */
+    .grp-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .grp-pills {
+      display: inline-flex;
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .grp-pills button {
+      border: 0;
+      background: none;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--mut);
+    }
+    .grp-pills button.on { background: var(--brand); color: #fff; }
+
+    /* Visão Ano */
+    .ano-box {
+      background: var(--card);
+      border: 1px solid var(--borda);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: var(--sombra);
+      margin-bottom: 14px;
+      overflow-x: auto;
+    }
+    .ano-box h3 { margin: 0 0 12px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); }
+    .barras-12 {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(36px, 1fr));
+      gap: 8px;
+      align-items: end;
+      height: 160px;
+      padding-top: 20px;
+    }
+    .bcol {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      cursor: pointer;
+    }
+    .bcol .val { font-size: 11px; font-weight: 700; color: var(--txt); margin-bottom: 4px; }
+    .bcol .bar {
+      width: 100%;
+      max-width: 40px;
+      border-radius: 8px 8px 3px 3px;
+      background: linear-gradient(180deg, var(--brand-accent), var(--brand));
+      min-height: 4px;
+      transition: transform .15s;
+    }
+    .bcol:hover .bar { transform: scaleY(1.05); }
+    .bcol .mes { font-size: 11px; color: var(--mut); margin-top: 6px; font-weight: 600; }
+    .bcol.cur .mes { color: var(--brand); font-weight: 800; }
+
+    .mat-tbl { width: 100%; border-collapse: separate; border-spacing: 3px; min-width: 680px; }
+    .mat-tbl th { font-size: 11px; color: var(--mut); padding: 4px; text-align: center; font-weight: 600; }
+    .mat-tbl th:first-child { text-align: left; }
+    .mat-tbl td.mn { font-weight: 600; font-size: 12px; white-space: nowrap; padding-right: 10px; }
+    .mat-tbl td.cell {
+      text-align: center;
+      border-radius: 7px;
+      padding: 6px 2px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .12s;
+    }
+    .mat-tbl td.cell:hover { transform: scale(1.08); }
+
+    /* Banner de Instalação PWA */
+    .pwa-bar {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: 16px;
+      max-width: 520px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1.5px solid var(--brand);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, .25);
+      display: none;
+      align-items: center;
+      gap: 12px;
+      z-index: 600;
+    }
+    .pwa-bar.on { display: flex; }
+    .pwa-bar img { width: 40px; height: 40px; border-radius: 10px; object-fit: contain; background: #fff; padding: 2px; }
+    .pwa-bar .txt { flex: 1; font-size: 12px; }
+    .pwa-bar .txt b { display: block; font-size: 13px; color: var(--txt); }
+
+    /* Detalhe do evento */
+    .det-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .det-box { background: var(--bg-subtle); border: 1px solid var(--linha); border-radius: 12px; padding: 9px 11px; }
+    .det-box span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--mut); font-weight: 700; }
+    .det-box b { font-size: 13px; font-weight: 600; color: var(--txt); }
+    .det-desc { background: var(--bg-subtle); border-radius: 12px; padding: 11px 13px; font-size: 12.5px; color: var(--txt2); margin-bottom: 14px; white-space: pre-wrap; }
+    .det-alert { border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 12px; font-weight: 500; }
+    .det-alert.bad { background: var(--bad-bg); color: var(--bad-tx); border-left: 4px solid var(--bad); }
+    .det-alert.warn { background: var(--warn-bg); color: var(--warn-tx); border-left: 4px solid #F59E0B; }
+    .det-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+    .det-acoes .btn { flex: 1; min-width: 165px; }
+
+    .vazio { text-align: center; padding: 42px 18px; color: var(--mut); }
+    .vazio i { font-size: 36px; opacity: .45; display: block; margin-bottom: 8px; }
+
+    .rodape { text-align: center; font-size: 11px; color: var(--mut); padding: 18px 14px 28px; }
+    .rodape i { display: block; margin-top: 4px; opacity: .85; }
+
+    @media (max-width: 760px) {
+      .topo { padding: 12px 14px; }
+      .marca .logo-pill { height: 40px; min-width: 40px; }
+      .marca .logo-pill img { height: 30px; }
+      .marca h1 { font-size: 15.5px; }
+      .topo-dir { width: 100%; justify-content: space-between; margin-left: 0; }
+      .ferr-in { padding: 8px 12px; }
+      .abas { width: 100%; }
+      .abas button { flex: 1; justify-content: center; padding: 8px 4px; font-size: 11.5px; }
+      .nav { width: 100%; justify-content: space-between; }
+      .busca { max-width: none; flex: 1 1 100%; }
+      .flt-sel { flex: 1 1 46%; max-width: none; }
+      .wrap { padding: 12px 12px 44px; }
+      .cards { grid-template-columns: 1fr; }
+      .cal-cell { min-height: 76px; padding: 4px; }
+      .cal-cell .ev-pill { font-size: 9.5px; padding: 2px 4px; }
+      .det-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-in">
+      <div class="marca">
+        <div class="logo-pill">
+          <img id="logoChurch" src="assets/logo-claro.png" alt="Logo" style="display:none">
+          <span id="logoMono" style="font-weight:800;font-size:13px;letter-spacing:.03em;color:var(--brand);padding:0 4px">HUB</span>
+        </div>
+        <div class="tit">
+          <h1 id="churchTitle">Portal Regional de Agendas Batistas</h1>
+          <div class="sub" id="churchSub">Carregando organização...</div>
+        </div>
+      </div>
+      <div class="topo-dir">
+        <div id="statusChip" class="status-chip"><span class="dot"></span><span id="statusTxt">Carregando agenda...</span></div>
+        <button id="btnHubOrgs" class="topo-btn" style="display:none" title="Trocar de igreja, associação ou ordem"><i class="bi bi-building"></i> Igrejas &amp; Agendas</button>
+        <button id="btnTemaPub" class="topo-btn" title="Alternar claro/escuro"><i class="bi bi-circle-half"></i></button>
+        <button id="btnZapSemana" class="topo-btn" title="Compartilhar programação da semana no WhatsApp"><i class="bi bi-whatsapp"></i> Semana</button>
+        <a id="btnAdminLock" class="topo-btn" href="admin/" title="Área da Liderança (Login)" aria-label="Área da Liderança" style="opacity:.82;padding:6px 9px"><i class="bi bi-lock-fill"></i></a>
+      </div>
+    </div>
+  </header>
+
+  <section class="ferr">
+    <div class="ferr-in">
+      <div class="l1">
+        <div class="abas" role="tablist">
+          <button data-view="hoje" class="on"><i class="bi bi-sun"></i> Hoje</button>
+          <button data-view="mes"><i class="bi bi-calendar3"></i> Mês</button>
+          <button data-view="planilha"><i class="bi bi-grid-3x2-gap"></i> Planilha</button>
+          <button data-view="lista"><i class="bi bi-card-list"></i> Lista</button>
+          <button data-view="ano"><i class="bi bi-bar-chart-line"></i> Ano</button>
+        </div>
+
+        <div class="nav" id="navBox">
+          <button id="btnPrev" title="Anterior"><i class="bi bi-chevron-left"></i></button>
+          <button id="btnNavLabel" class="nav-tit" title="Voltar para hoje">—</button>
+          <button id="btnNext" title="Próximo"><i class="bi bi-chevron-right"></i></button>
+        </div>
+
+        <div class="busca">
+          <i class="bi bi-search"></i>
+          <input id="inpBusca" type="search" placeholder="Buscar evento, ministério, local ou instituição...">
+          <button id="btnLimpaBusca" class="clr" title="Limpar busca">×</button>
+        </div>
+
+        <select id="selMinisterio" class="flt-sel" title="Filtrar por Ministério">
+          <option value="">Todos os ministérios</option>
+        </select>
+        <select id="selEspaco" class="flt-sel" title="Filtrar por Espaço Físico">
+          <option value="">Todos os espaços</option>
+        </select>
+      </div>
+
+      <div class="l2">
+        <div class="chips" id="layerChips"></div>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <div id="conteudo" class="entra"></div>
+  </main>
+
+  <footer class="rodape">
+    <div id="footChurch">Igreja Batista no Jardim Paulista (IBJP) · Acesso público da membresia (somente leitura)</div>
+    <i id="footVerse"></i>
+    <div style="margin-top:8px">
+      <a id="linkAdmin" href="admin/" style="color:var(--mut);text-decoration:none;font-size:10.5px;opacity:.75" title="Acesso restrito à liderança e secretaria"><i class="bi bi-lock-fill"></i> Área da Liderança</a>
+    </div>
+  </footer>
+
+  <!-- Modal / Bottom-Sheet -->
+  <div id="modalVeu" class="veu" role="dialog" aria-modal="true">
+    <div class="folha">
+      <div class="alca"></div>
+      <div class="folha-cab">
+        <div>
+          <h2 id="modalTitle">Evento</h2>
+          <div class="sub" id="modalSub"></div>
+        </div>
+        <button class="btn-fechar" id="btnFecharModal" aria-label="Fechar">×</button>
+      </div>
+      <div class="folha-corpo" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Banner discreto de instalação PWA -->
+  <div id="pwaBar" class="pwa-bar">
+    <img id="pwaIcon" src="assets/icon-192.png" alt="Logo">
+    <div class="txt">
+      <b id="pwaTitle">Instalar Agenda no Celular</b>
+      <span id="pwaDesc">Acesso instantâneo em tela cheia, funciona até offline.</span>
+    </div>
+    <button id="btnPwaInstall" class="btn pri sm">Instalar</button>
+    <button id="btnPwaClose" class="btn ghost sm" title="Fechar">×</button>
+  </div>
+
+  <script src="shared/config.js"></script>
+  <script src="shared/core.js"></script>
+  <script src="shared/planilha-mes.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    const ORG_SLUG = IBJP.getOrgSlug();
+    const CACHE_KEY = 'ibjp-public-cache-v2:' + ORG_SLUG;
+    const linkAdminEl = document.getElementById('linkAdmin');
+    const lockAdminEl = document.getElementById('btnAdminLock');
+    if (linkAdminEl) linkAdminEl.href = IBJP.withOrg('admin/', ORG_SLUG);
+    if (lockAdminEl) lockAdminEl.href = IBJP.withOrg('admin/', ORG_SLUG);
+    const state = {
+      data: null,
+      lookup: null,
+      analysis: null,
+      view: 'hoje',
+      year: new Date().getFullYear(),
+      month: new Date().getMonth(), // 0..11
+      layer: 'TODOS',
+      ministryId: '',
+      spaceId: '',
+      query: '',
+      listGroup: 'mes', // mes | ministerio | espaco | origem
+      planMode: 'ministerio', // ministerio | origem | espaco
+      planOnlyActive: true,
+      offline: false,
+      cachedAt: null
+    };
+
+    // Se estamos no fim de 2026 com a agenda principal em 2027, ao abrir Visão Ano ou Mês permite navegar livremente
+    // Começa no mês atual para "Mês" e no ano de 2027 se estivermos em dez/2026 e o usuário clicar em "Ano"
+    let anoInicialAjustado = false;
+
+    const $ = id => document.getElementById(id);
+
+    function setOfflineStatus(isOffline, whenISO) {
+      state.offline = isOffline;
+      const chip = $('statusChip');
+      const txt = $('statusTxt');
+      if (isOffline) {
+        chip.classList.add('offline');
+        const dt = whenISO ? new Date(whenISO) : null;
+        txt.textContent = dt
+          ? `Sem internet · dados de ${dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+          : 'Modo offline';
+      } else {
+        chip.classList.remove('offline');
+        const dt = whenISO ? new Date(whenISO) : new Date();
+        txt.textContent = `Atualizado ${dt.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+      }
+    }
+
+    function applyData(data, fromCache) {
+      state.data = data;
+      state.lookup = IBJP.buildLookup(data);
+      state.analysis = IBJP.analyzeConflicts(data.events, data.spaces, data.layers, data.settings);
+
+      const s = data.settings || {};
+      const activeSlug = data.orgSlug || ORG_SLUG;
+      IBJP.applyBranding(s);
+      IBJP.applyDynamicPWA(s, activeSlug);
+      const short = s.shortName || activeSlug.toUpperCase();
+      document.title = `Calendário ${short} — ${s.churchName || ''}`;
+      $('churchTitle').textContent = s.churchName || short;
+      $('churchSub').textContent = `${short} · ${s.cityState || ''} · ${s.tagline || 'Calendário & Agenda Ministerial'}`;
+      $('pwaTitle').textContent = `Instalar Agenda ${short}`;
+      const footParts = [
+        `${s.churchName || short} (${short})`,
+        s.address || s.cityState || '',
+        s.regularServices || '',
+        s.phone || ''
+      ].filter(Boolean);
+      $('footChurch').textContent = footParts.join(' · ');
+      $('footVerse').textContent = s.verse || '';
+
+      const logoImg = $('logoChurch');
+      const logoMono = $('logoMono');
+      if (s.logoLight) {
+        logoImg.src = s.logoLight;
+        logoImg.alt = short;
+        logoImg.style.display = 'block';
+        logoMono.style.display = 'none';
+      } else {
+        logoImg.style.display = 'none';
+        const badgeTxt = short.length <= 8 ? short : short.split(/\s+/).map(w => w[0]).join('').slice(0, 4).toUpperCase();
+        logoMono.textContent = badgeTxt;
+        logoMono.style.fontSize = badgeTxt.length > 5 ? '10.5px' : '13px';
+        logoMono.style.color = s.primaryColor || 'var(--brand)';
+        logoMono.style.display = 'inline-block';
+      }
+      if ($('pwaIcon')) {
+        $('pwaIcon').src = s.logoSquare || IBJP.makeMonogramIconDataUrl(short, s.primaryColor, 192) || 'assets/icon-192.png';
+      }
+      if (linkAdminEl) linkAdminEl.href = IBJP.withOrg('admin/', activeSlug);
+      if (lockAdminEl) lockAdminEl.href = IBJP.withOrg('admin/', activeSlug);
+
+      const hubList = Array.isArray(data.hubOrgs) ? data.hubOrgs : [];
+      $('btnHubOrgs').style.display = hubList.length > 1 ? 'inline-flex' : 'none';
+
+      // Popula filtros
+      const selMin = $('selMinisterio');
+      const curMin = state.ministryId;
+      selMin.innerHTML = '<option value="">Todos os ministérios</option>' +
+        (data.ministries || []).map(m => `<option value="${IBJP.escH(m.id)}">${IBJP.escH(m.name)}</option>`).join('');
+      selMin.value = curMin;
+
+      const selSp = $('selEspaco');
+      const curSp = state.spaceId;
+      selSp.innerHTML = '<option value="">Todos os espaços</option>' +
+        (data.spaces || []).map(sp => `<option value="${IBJP.escH(sp.id)}">${IBJP.escH(sp.name)}</option>`).join('');
+      selSp.value = curSp;
+
+      renderLayerChips();
+      setOfflineStatus(Boolean(fromCache && !navigator.onLine), data.updatedAt || state.cachedAt);
+      render();
+    }
+
+    function renderLayerChips() {
+      const layers = (state.data && state.data.layers) || [];
+      const chips = [{ id: 'TODOS', short: 'Todos', color: 'var(--brand)' }].concat(layers);
+      $('layerChips').innerHTML = chips.map(l => {
+        const on = state.layer === l.id ? 'on' : '';
+        return `<button class="chip ${on}" data-layer="${IBJP.escH(l.id)}"><span class="pt" style="background:${l.color || '#8B1E1A'}"></span>${IBJP.escH(l.short || l.name)}</button>`;
+      }).join('');
+    }
+
+    function filteredEvents() {
+      if (!state.data) return [];
+      const q = IBJP.semAc(state.query);
+      const lk = state.lookup;
+      return (state.data.events || []).filter(ev => {
+        if (state.layer !== 'TODOS' && ev.layer !== state.layer) return false;
+        if (state.ministryId && ev.ministryId !== state.ministryId) return false;
+        if (state.spaceId && ev.spaceId !== state.spaceId) return false;
+        if (q) {
+          const hay = IBJP.semAc([
+            ev.title, ev.description, ev.locationText,
+            lk.ministry(ev.ministryId).name,
+            lk.space(ev.spaceId).name,
+            lk.layer(ev.layer).name,
+            lk.layer(ev.layer).short
+          ].join(' '));
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => (a.startDate + (a.startTime || '')).localeCompare(b.startDate + (b.startTime || '')));
+    }
+
+    function renderEventCard(ev, showCountdown) {
+      const lk = state.lookup;
+      const col = lk.eventColor(ev);
+      const min = lk.ministry(ev.ministryId);
+      const lay = lk.layer(ev.layer);
+      const loc = lk.eventLocation(ev);
+      const info = (state.analysis && state.analysis.byId[ev.id]) || { level: 'ok', conflicts: [], attentions: [] };
+      const isPending = ev.status === 'Pre-agendado';
+      const cls = [
+        'ev-card',
+        isPending ? 'is-pending' : '',
+        info.level === 'conflict' ? 'is-conflict' : (info.level === 'attention' ? 'is-attention' : '')
+      ].filter(Boolean).join(' ');
+
+      const mIdx = Number(ev.startDate.slice(5, 7)) - 1;
+      const dayNum = ev.startDate.slice(8, 10);
+      const dow = IBJP.DIAS_CURTO[IBJP.weekday(ev.startDate)];
+      const cnt = showCountdown ? IBJP.countdownLabel(ev.startDate) : '';
+
+      return `<button class="${cls}" style="--ev-c:${col}" data-ev="${IBJP.escH(ev.id)}">
+        <div class="cal-box">
+          <span class="m">${IBJP.MESES_CURTO[mIdx]}</span>
+          <span class="d">${dayNum}</span>
+          <span class="w">${dow}</span>
+        </div>
+        <div class="ev-body">
+          <div style="display:flex;align-items:flex-start;gap:6px">
+            <div class="ev-title">${IBJP.escH(ev.title)}</div>
+            ${cnt ? `<span class="cnt-pill ${cnt === 'HOJE' ? 'hj' : ''}">${cnt}</span>` : ''}
+          </div>
+          <div class="ev-meta">
+            <span><i class="bi bi-clock"></i> ${IBJP.escH(IBJP.fmtTimeRange(ev))}</span>
+            <span><i class="bi bi-geo-alt"></i> ${IBJP.escH(loc)}</span>
+            ${ev.endDate && ev.endDate !== ev.startDate ? `<span><i class="bi bi-calendar-range"></i> até ${IBJP.fmtDateBR(ev.endDate)}</span>` : ''}
+          </div>
+          <div class="ev-tags">
+            <span class="badge" style="background:${lay.color};color:#fff">${IBJP.escH(lay.short)}</span>
+            <span class="badge mut">${IBJP.escH(min.name)}</span>
+            ${isPending ? '<span class="badge pending">Pré-agendado</span>' : ''}
+            ${info.level === 'conflict' ? '<span class="badge bad"><i class="bi bi-exclamation-octagon"></i> Conflito</span>' : ''}
+            ${info.level === 'attention' ? '<span class="badge warn"><i class="bi bi-exclamation-triangle"></i> Atenção</span>' : ''}
+          </div>
+        </div>
+      </button>`;
+    }
+
+    function updateNavHeader() {
+      const navBox = $('navBox');
+      const lbl = $('btnNavLabel');
+      if (state.view === 'hoje') {
+        navBox.style.display = 'none';
+      } else if (state.view === 'ano') {
+        navBox.style.display = 'flex';
+        lbl.innerHTML = `${state.year}<small>Panorama anual</small>`;
+      } else {
+        navBox.style.display = 'flex';
+        lbl.innerHTML = `${IBJP.MESES[state.month]} ${state.year}<small>Toque para Hoje</small>`;
+      }
+    }
+
+    function renderHoje(list) {
+      const today = IBJP.todayISO();
+      const endWeek = IBJP.addDays(today, 7);
+      const upDays = (state.data.settings && state.data.settings.upcomingDays) || 30;
+      const end30 = IBJP.addDays(today, upDays);
+      const s = state.data.settings || {};
+      const mTheme = s.monthlyThemes && s.monthlyThemes[String(Number(today.slice(5, 7)))];
+
+      const hojeList = list.filter(e => e.startDate <= today && (e.endDate || e.startDate) >= today);
+      const semList = list.filter(e => e.startDate > today && e.startDate <= endWeek);
+      const proxList = list.filter(e => e.startDate > endWeek && e.startDate <= end30);
+      const futuros = list.filter(e => e.startDate > end30).slice(0, 6);
+
+      const dFmt = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+
+      return `
+        <div class="hero">
+          <div class="hero-top">
+            <div>
+              <div class="data-hoje">${IBJP.escH(dFmt)}</div>
+              ${mTheme ? `<div class="tema-mes"><i class="bi bi-stars"></i> ${IBJP.escH(mTheme)}</div>` : ''}
+            </div>
+            <button class="topo-btn" onclick="window.__openSemanaZap()"><i class="bi bi-whatsapp"></i> Compartilhar Semana</button>
+          </div>
+          <div class="hero-kpis">
+            <div class="hkpi"><b>${hojeList.length}</b><span>Acontece hoje</span></div>
+            <div class="hkpi"><b>${semList.length}</b><span>Próximos 7 dias</span></div>
+            <div class="hkpi"><b>${proxList.length}</b><span>Nos próximos ${upDays} dias</span></div>
+            <div class="hkpi"><b>${list.length}</b><span>No filtro atual</span></div>
+          </div>
+        </div>
+
+        <div class="sec-tit"><i class="bi bi-calendar-check"></i> Hoje <span class="qtd">${hojeList.length}</span></div>
+        ${hojeList.length ? `<div class="cards">${hojeList.map(e => renderEventCard(e, true)).join('')}</div>` : '<div class="tema-banner"><span>Nenhum evento especial agendado para hoje. Confira os próximos dias abaixo!</span></div>'}
+
+        <div class="sec-tit"><i class="bi bi-calendar-week"></i> Nesta Semana (próximos 7 dias) <span class="qtd">${semList.length}</span></div>
+        ${semList.length ? `<div class="cards">${semList.map(e => renderEventCard(e, true)).join('')}</div>` : '<div class="tema-banner"><span>Sem eventos especiais nos próximos 7 dias para os filtros selecionados.</span></div>'}
+
+        <div class="sec-tit"><i class="bi bi-calendar-event"></i> Próximos ${upDays} Dias <span class="qtd">${proxList.length}</span></div>
+        ${proxList.length ? `<div class="cards">${proxList.map(e => renderEventCard(e, true)).join('')}</div>` : `<div class="vazio"><i class="bi bi-calendar2-x"></i>Nenhum evento encontrado nos próximos ${upDays} dias.</div>`}
+
+        ${!proxList.length && futuros.length ? `
+          <div class="sec-tit"><i class="bi bi-arrow-right-circle"></i> Próximos eventos no calendário <span class="qtd">${futuros.length}</span></div>
+          <div class="cards">${futuros.map(e => renderEventCard(e, true)).join('')}</div>
+        ` : ''}
+      `;
+    }
+
+    function renderMes(list) {
+      const y = state.year, m = state.month;
+      const first = new Date(y, m, 1);
+      const startDow = first.getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const prevDays = new Date(y, m, 0).getDate();
+      const today = IBJP.todayISO();
+      const lk = state.lookup;
+      const s = state.data.settings || {};
+      const mTheme = s.monthlyThemes && s.monthlyThemes[String(m + 1)];
+
+      // Indexa eventos por dia ISO
+      const byDay = new Map();
+      list.forEach(ev => {
+        IBJP.expandEventDays(ev).forEach(d => {
+          if (!byDay.has(d)) byDay.set(d, []);
+          byDay.get(d).push(ev);
+        });
+      });
+
+      const cells = [];
+      const totalCells = Math.ceil((startDow + daysInMonth) / 7) * 7;
+      for (let i = 0; i < totalCells; i++) {
+        let dt;
+        let out = false;
+        if (i < startDow) {
+          dt = new Date(y, m - 1, prevDays - startDow + 1 + i);
+          out = true;
+        } else if (i >= startDow + daysInMonth) {
+          dt = new Date(y, m + 1, i - (startDow + daysInMonth) + 1);
+          out = true;
+        } else {
+          dt = new Date(y, m, i - startDow + 1);
+        }
+        const iso = IBJP.toISO(dt);
+        const dayEvs = byDay.get(iso) || [];
+        const hasConf = dayEvs.some(e => state.analysis.byId[e.id] && state.analysis.byId[e.id].level === 'conflict');
+        const hasAtt = !hasConf && dayEvs.some(e => state.analysis.byId[e.id] && state.analysis.byId[e.id].level === 'attention');
+
+        const pills = dayEvs.slice(0, 3).map(ev => {
+          const col = lk.eventColor(ev);
+          const lv = (state.analysis.byId[ev.id] && state.analysis.byId[ev.id].level) || 'ok';
+          const cls = ['ev-pill', ev.status === 'Pre-agendado' ? 'ev-pending' : '', lv === 'conflict' ? 'ev-conflict' : (lv === 'attention' ? 'ev-attention' : '')].filter(Boolean).join(' ');
+          return `<div class="${cls}" style="--ev-c:${col}" data-ev="${IBJP.escH(ev.id)}" title="${IBJP.escH(ev.title)}">${ev.startTime ? `<span>${ev.startTime}</span>` : ''}${IBJP.escH(ev.title)}</div>`;
+        }).join('');
+
+        cells.push(`<div class="cal-cell ${out ? 'out' : ''} ${iso === today ? 'hj' : ''}" data-day="${iso}">
+          <div class="cal-day-top">
+            <span class="cal-num">${dt.getDate()}</span>
+            ${hasConf ? '<span class="cal-flag" title="Conflito de espaço">🔴</span>' : (hasAtt ? '<span class="cal-flag" title="Atenção de agenda">🟡</span>' : '')}
+          </div>
+          ${pills}
+          ${dayEvs.length > 3 ? `<div class="cal-more">+${dayEvs.length - 3} mais</div>` : ''}
+        </div>`);
+      }
+
+      return `
+        ${mTheme ? `<div class="tema-banner"><div><strong style="color:var(--brand)">${IBJP.MESES[m]} ${y}</strong> · ${IBJP.escH(mTheme)}</div><span class="badge brand">${list.filter(e => e.startDate.startsWith(`${y}-${IBJP.pad(m + 1)}`)).length} evento(s) no mês</span></div>` : ''}
+        <div class="cal-grid-wrap">
+          <div class="cal-dow">${IBJP.DIAS_CURTO.map(d => `<div>${d}</div>`).join('')}</div>
+          <div class="cal-cells">${cells.join('')}</div>
+        </div>
+        <div class="legenda-bar">
+          <span><i class="sw" style="background:var(--brand)"></i> Confirmado</span>
+          <span><i class="sw ev-stripe" style="--ev-c:var(--brand)"></i> Pré-agendado</span>
+          <span><i class="sw" style="background:#DC2626"></i> Conflito de espaço</span>
+          <span><i class="sw" style="background:#F59E0B"></i> Atenção de agenda</span>
+        </div>
+      `;
+    }
+
+    function renderLista(list) {
+      const lk = state.lookup;
+      const groups = new Map();
+      const mode = state.listGroup;
+
+      list.forEach(ev => {
+        let key, label, sub = '';
+        if (mode === 'mes') {
+          key = ev.startDate.slice(0, 7);
+          const [y, m] = key.split('-').map(Number);
+          label = `${IBJP.MESES[m - 1]} de ${y}`;
+          sub = (state.data.settings && state.data.settings.monthlyThemes && state.data.settings.monthlyThemes[String(m)]) || '';
+        } else if (mode === 'ministerio') {
+          const min = lk.ministry(ev.ministryId);
+          key = min.id;
+          label = min.name;
+        } else if (mode === 'espaco') {
+          const sp = lk.space(ev.spaceId);
+          key = sp.id;
+          label = sp.name;
+        } else {
+          const lay = lk.layer(ev.layer);
+          key = lay.id;
+          label = lay.name;
+        }
+        if (!groups.has(key)) groups.set(key, { label, sub, items: [] });
+        groups.get(key).items.push(ev);
+      });
+
+      const groupBtns = [
+        ['mes', 'Por Mês'],
+        ['ministerio', 'Por Ministério'],
+        ['espaco', 'Por Espaço Físico'],
+        ['origem', 'Por Instituição']
+      ].map(([k, lb]) => `<button class="${mode === k ? 'on' : ''}" data-grp="${k}">${lb}</button>`).join('');
+
+      if (!list.length) {
+        return `<div class="grp-bar"><span style="font-size:12px;color:var(--mut);font-weight:600">Agrupar:</span><div class="grp-pills">${groupBtns}</div></div>
+          <div class="vazio"><i class="bi bi-search"></i>Nenhum evento encontrado para os filtros atuais.</div>`;
+      }
+
+      const body = [...groups.values()].map(g => `
+        <div class="sec-tit">${IBJP.escH(g.label)} <span class="qtd">${g.items.length}</span> ${g.sub ? `<span style="font-weight:500;text-transform:none;letter-spacing:0;margin-left:4px;opacity:.8">— ${IBJP.escH(g.sub)}</span>` : ''}</div>
+        <div class="cards">${g.items.map(e => renderEventCard(e, false)).join('')}</div>
+      `).join('');
+
+      return `
+        <div class="grp-bar">
+          <span style="font-size:12px;color:var(--mut);font-weight:600">Agrupar:</span>
+          <div class="grp-pills">${groupBtns}</div>
+          <span class="badge brand" style="margin-left:auto">${list.length} evento(s)</span>
+        </div>
+        ${body}
+      `;
+    }
+
+    function renderAno(list) {
+      const y = state.year;
+      const inYear = list.filter(e => e.startDate.startsWith(String(y) + '-'));
+      const counts = new Array(12).fill(0);
+      inYear.forEach(e => { counts[Number(e.startDate.slice(5, 7)) - 1]++; });
+      const maxC = Math.max(1, ...counts);
+      const curY = new Date().getFullYear(), curM = new Date().getMonth();
+
+      const bars = counts.map((c, idx) => {
+        const h = Math.max(4, Math.round((c / maxC) * 112));
+        return `<div class="bcol ${y === curY && idx === curM ? 'cur' : ''}" data-jump-month="${idx}" title="${IBJP.MESES[idx]}: ${c} evento(s)">
+          <span class="val">${c}</span>
+          <div class="bar" style="height:${h}px"></div>
+          <span class="mes">${IBJP.MESES_CURTO[idx]}</span>
+        </div>`;
+      }).join('');
+
+      // Matriz Ministério × Mês
+      const mins = (state.data.ministries || []).slice();
+      const rows = mins.map(min => {
+        const mCounts = new Array(12).fill(0);
+        inYear.filter(e => e.ministryId === min.id).forEach(e => { mCounts[Number(e.startDate.slice(5, 7)) - 1]++; });
+        const tot = mCounts.reduce((a, b) => a + b, 0);
+        if (!tot) return '';
+        const tds = mCounts.map((c, idx) => {
+          const bg = c === 0
+            ? 'var(--bg-subtle)'
+            : `color-mix(in srgb, ${min.color} ${Math.min(85, 18 + c * 18)}%, var(--card))`;
+          const fg = c >= 3 ? '#fff' : (c > 0 ? 'var(--txt)' : 'var(--mut)');
+          return `<td class="cell" style="background:${bg};color:${fg}" data-jump-month="${idx}" data-jump-min="${IBJP.escH(min.id)}">${c || '·'}</td>`;
+        }).join('');
+        return `<tr><td class="mn"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${min.color};margin-right:6px"></span>${IBJP.escH(min.name)}</td>${tds}<td class="cell" style="background:var(--brand-soft);color:var(--brand-soft-tx)">${tot}</td></tr>`;
+      }).filter(Boolean).join('');
+
+      return `
+        <div class="ano-box">
+          <h3>Volume de eventos em ${y} (${inYear.length} no total · toque no mês para abrir)</h3>
+          <div class="barras-12">${bars}</div>
+        </div>
+        <div class="ano-box">
+          <h3>Matriz Ministério × Mês (${y}) — equilíbrio de agenda</h3>
+          ${rows ? `<table class="mat-tbl">
+            <thead><tr><th>Ministério</th>${IBJP.MESES_CURTO.map(m => `<th>${m}</th>`).join('')}<th>Total</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>` : '<div class="vazio">Sem eventos cadastrados neste ano para o filtro atual.</div>'}
+        </div>
+      `;
+    }
+
+    function render() {
+      if (!state.data) return;
+      updateNavHeader();
+      const list = filteredEvents();
+      let html = '';
+      if (state.view === 'hoje') html = renderHoje(list);
+      else if (state.view === 'mes') html = renderMes(list);
+      else if (state.view === 'planilha') {
+        const s = state.data.settings || {};
+        const mTheme = s.monthlyThemes && s.monthlyThemes[String(state.month + 1)];
+        html = (mTheme ? `<div class="tema-banner"><div><strong style="color:var(--brand)">${IBJP.MESES[state.month]} ${state.year}</strong> · ${IBJP.escH(mTheme)}</div><span class="badge brand">Planilha 1–31 (Remonte de Datas)</span></div>` : '')
+          + IBJPPlanilha.renderPlanilhaMes({
+            year: state.year, month: state.month, events: list,
+            data: state.data, lookup: state.lookup, analysis: state.analysis,
+            mode: state.planMode, onlyWithEvents: state.planOnlyActive, isAdmin: false
+          });
+      }
+      else if (state.view === 'lista') html = renderLista(list);
+      else if (state.view === 'ano') html = renderAno(list);
+      $('conteudo').innerHTML = html;
+
+      if (state.view === 'planilha') {
+        const chk = $('chkPlanOnlyActive');
+        if (chk) chk.onchange = () => { state.planOnlyActive = chk.checked; render(); };
+        IBJPPlanilha.bindPlanilhaInteractions($('conteudo'), {
+          onEvent: id => openEventDetail(id),
+          onDay: iso => openDayDetail(iso)
+        });
+      }
+    }
+
+    function openModal(title, sub, bodyHtml) {
+      $('modalTitle').textContent = title;
+      $('modalSub').textContent = sub || '';
+      $('modalBody').innerHTML = bodyHtml;
+      $('modalVeu').classList.add('on');
+    }
+    function closeModal() { $('modalVeu').classList.remove('on'); }
+
+    function openEventDetail(id) {
+      const ev = (state.data.events || []).find(e => e.id === id);
+      if (!ev) return;
+      const lk = state.lookup;
+      const lay = lk.layer(ev.layer);
+      const min = lk.ministry(ev.ministryId);
+      const loc = lk.eventLocation(ev);
+      const info = (state.analysis && state.analysis.byId[ev.id]) || { level: 'ok', conflicts: [], attentions: [] };
+
+      let alertsHtml = '';
+      if (info.conflicts.length) {
+        alertsHtml += `<div class="det-alert bad"><strong>⚠️ Conflito de espaço físico:</strong><br>${info.conflicts.map(c => IBJP.escH(c.message)).join('<br>')}</div>`;
+      }
+      if (info.attentions.length) {
+        alertsHtml += `<div class="det-alert warn"><strong>🔔 Atenção de agenda:</strong><br>${info.attentions.map(a => IBJP.escH(a.message)).join('<br>')}</div>`;
+      }
+
+      const body = `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+          <span class="badge" style="background:${lay.color};color:#fff">${IBJP.escH(lay.name)}</span>
+          <span class="badge" style="background:${min.color};color:#fff">${IBJP.escH(min.name)}</span>
+          ${ev.status === 'Pre-agendado' ? '<span class="badge pending">Pré-agendado</span>' : '<span class="badge ok">Confirmado</span>'}
+        </div>
+        ${alertsHtml}
+        <div class="det-grid">
+          <div class="det-box"><span>Data</span><b>${IBJP.escH(IBJP.fmtDateRange(ev))}</b></div>
+          <div class="det-box"><span>Horário</span><b>${IBJP.escH(IBJP.fmtTimeRange(ev))}</b></div>
+          <div class="det-box"><span>Espaço / Local</span><b>${IBJP.escH(loc)}</b></div>
+          <div class="det-box"><span>Origem / Camada</span><b>${IBJP.escH(lay.name)}</b></div>
+        </div>
+        ${ev.description ? `<div class="det-desc">${IBJP.escH(ev.description)}</div>` : ''}
+        <div class="det-acoes">
+          <button class="btn pri" id="btnDlIcs"><i class="bi bi-calendar-plus"></i> Salvar na minha agenda (.ics)</button>
+          <button class="btn zap" id="btnShareZap"><i class="bi bi-whatsapp"></i> Compartilhar no WhatsApp</button>
+        </div>
+      `;
+      openModal(ev.title, `${min.name} · ${IBJP.fmtDateRange(ev)}`, body);
+      $('btnDlIcs').onclick = () => { IBJP.downloadICS(ev, state.data.settings, lk); IBJP.toast('Arquivo .ics gerado para sua agenda!'); };
+      $('btnShareZap').onclick = () => IBJP.openWhatsApp(IBJP.buildWhatsAppEventText(ev, state.data.settings, lk));
+    }
+
+    function openDayDetail(iso) {
+      const list = filteredEvents().filter(e => e.startDate <= iso && (e.endDate || e.startDate) >= iso);
+      const html = list.length
+        ? `<div class="cards" style="grid-template-columns:1fr">${list.map(e => renderEventCard(e, false)).join('')}</div>`
+        : '<div class="vazio" style="padding:24px"><i class="bi bi-calendar2"></i>Nenhum evento neste dia para os filtros ativos.</div>';
+      openModal(IBJP.fmtDayShort(iso) + '/' + iso.slice(0, 4), `${list.length} evento(s) neste dia`, html);
+    }
+
+    window.__openSemanaZap = function () {
+      if (!state.data) return;
+      const txt = IBJP.buildWhatsAppWeekText(state.data.events, state.data.settings, state.lookup, IBJP.todayISO());
+      IBJP.openWhatsApp(txt);
+    };
+
+    // ── EVENTOS DE UI ──
+    document.querySelectorAll('.abas button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.abas button').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on');
+        state.view = btn.dataset.view;
+        if ((state.view === 'ano' || state.view === 'mes') && !anoInicialAjustado && state.data) {
+          // Se o mês atual quase não tem eventos e 2027 é o ano dominante, na visão Ano mostra 2027 por conveniência
+          if (state.view === 'ano') {
+            const countCur = state.data.events.filter(e => e.startDate.startsWith(state.year + '-')).length;
+            const countNext = state.data.events.filter(e => e.startDate.startsWith((state.year + 1) + '-')).length;
+            if (countNext > countCur * 3) state.year = state.year + 1;
+            anoInicialAjustado = true;
+          }
+        }
+        render();
+      });
+    });
+
+    $('btnPrev').onclick = () => {
+      if (state.view === 'ano') state.year--;
+      else { state.month--; if (state.month < 0) { state.month = 11; state.year--; } }
+      render();
+    };
+    $('btnNext').onclick = () => {
+      if (state.view === 'ano') state.year++;
+      else { state.month++; if (state.month > 11) { state.month = 0; state.year++; } }
+      render();
+    };
+    $('btnNavLabel').onclick = () => {
+      const now = new Date();
+      state.year = now.getFullYear();
+      state.month = now.getMonth();
+      render();
+    };
+
+    $('inpBusca').addEventListener('input', e => {
+      state.query = e.target.value;
+      $('btnLimpaBusca').classList.toggle('on', Boolean(state.query));
+      render();
+    });
+    $('btnLimpaBusca').onclick = () => {
+      state.query = '';
+      $('inpBusca').value = '';
+      $('btnLimpaBusca').classList.remove('on');
+      render();
+    };
+    $('selMinisterio').onchange = e => { state.ministryId = e.target.value; render(); };
+    $('selEspaco').onchange = e => { state.spaceId = e.target.value; render(); };
+    $('layerChips').addEventListener('click', e => {
+      const btn = e.target.closest('[data-layer]');
+      if (!btn) return;
+      state.layer = btn.dataset.layer;
+      renderLayerChips();
+      render();
+    });
+
+    $('conteudo').addEventListener('click', e => {
+      const evEl = e.target.closest('[data-ev]');
+      if (evEl) { e.stopPropagation(); openEventDetail(evEl.dataset.ev); return; }
+      const dayEl = e.target.closest('[data-day]');
+      if (dayEl) { openDayDetail(dayEl.dataset.day); return; }
+      const grpEl = e.target.closest('[data-grp]');
+      if (grpEl) { state.listGroup = grpEl.dataset.grp; render(); return; }
+      const pmEl = e.target.closest('[data-plan-mode]');
+      if (pmEl) { state.planMode = pmEl.dataset.planMode; render(); return; }
+      const jm = e.target.closest('[data-jump-month]');
+      if (jm) {
+        state.month = Number(jm.dataset.jumpMonth);
+        if (jm.dataset.jumpMin) {
+          state.ministryId = jm.dataset.jumpMin;
+          $('selMinisterio').value = state.ministryId;
+        }
+        state.view = 'mes';
+        document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.view === 'mes'));
+        render();
+      }
+    });
+
+    $('modalBody').addEventListener('click', e => {
+      const evEl = e.target.closest('[data-ev]');
+      if (evEl) openEventDetail(evEl.dataset.ev);
+    });
+    $('btnFecharModal').onclick = closeModal;
+    $('modalVeu').addEventListener('click', e => { if (e.target === $('modalVeu')) closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+    function openHubDirectoryModal() {
+      const orgs = (state.data && state.data.hubOrgs) || [];
+      const curSlug = (state.data && state.data.orgSlug) || ORG_SLUG;
+      const typeLabel = t => t === 'associacao' ? 'Associação Regional' : (t === 'ordem' ? 'Ordem dos Pastores' : (t === 'convencao' ? 'Convenção Estadual' : 'Igreja Local'));
+      const typeIcon = t => t === 'associacao' ? 'bi-diagram-3-fill' : (t === 'ordem' ? 'bi-people-fill' : (t === 'convencao' ? 'bi-bank2' : 'bi-building-fill'));
+
+      const body = `
+        <p style="font-size:12.5px;color:var(--txt2);margin:0 0 12px">
+          Escolha abaixo qual agenda deseja abrir ou instalar como aplicativo no seu celular:
+        </p>
+        <div style="display:grid;gap:8px">
+          ${orgs.map(o => {
+            const isCur = o.slug === curSlug;
+            const href = IBJP.withOrg('./', o.slug);
+            return `<a href="${IBJP.escH(href)}" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1.5px solid ${isCur ? o.primaryColor : 'var(--borda)'};background:${isCur ? 'color-mix(in srgb,' + o.primaryColor + ' 10%, var(--card))' : 'var(--bg-subtle)'};text-decoration:none;color:var(--txt)">
+              <span style="width:42px;height:42px;border-radius:11px;background:${IBJP.escH(o.primaryColor)};color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none">
+                <i class="bi ${typeIcon(o.type)}" style="font-size:17px"></i>
+              </span>
+              <span style="min-width:0;flex:1">
+                <b style="display:block;font-size:13.5px;line-height:1.2">${IBJP.escH(o.name)}</b>
+                <span style="display:block;font-size:11.5px;color:var(--mut);margin-top:2px">${IBJP.escH(o.shortName)} · ${typeLabel(o.type)}${o.cityState ? ' · ' + IBJP.escH(o.cityState) : ''}</span>
+              </span>
+              ${isCur
+                ? `<span class="badge ok" style="flex:none">Aberta agora</span>`
+                : `<span class="btn pri sm" style="flex:none;background:${IBJP.escH(o.primaryColor)}">Abrir <i class="bi bi-arrow-right"></i></span>`}
+            </a>`;
+          }).join('')}
+        </div>
+        <div style="margin-top:12px;font-size:11.5px;color:var(--mut);background:var(--bg-subtle);padding:9px 11px;border-radius:10px">
+          <i class="bi bi-phone"></i> <b>Dica:</b> ao abrir a agenda da sua igreja (ex.: <b>IBJP</b>) e tocar em <b>Instalar / Adicionar à Tela Inicial</b>, o ícone instalado no celular já abrirá direto na sua igreja!
+        </div>
+      `;
+      openModal('Igrejas & Agendas da Região', `${orgs.length} agenda(s) ativa(s) no Hub`, body);
+    }
+
+    $('btnHubOrgs').onclick = openHubDirectoryModal;
+    $('btnZapSemana').onclick = window.__openSemanaZap;
+    $('btnTemaPub').onclick = () => {
+      const cur = document.documentElement.getAttribute('data-tema') === 'escuro' ? 'claro' : 'escuro';
+      document.documentElement.setAttribute('data-tema', cur);
+      localStorage.setItem('ibjp-pub-tema', cur);
+    };
+
+    // ── CARREGAMENTO COM CACHE INSTANTÂNEO + ATUALIZAÇÃO SILENCIOSA ──
+    let lastFetchTs = 0;
+    async function loadData(silent) {
+      // 1. Renderiza cache local imediatamente
+      if (!state.data) {
+        try {
+          const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+          if (cached && cached.data) {
+            state.cachedAt = cached.savedAt;
+            applyData(cached.data, true);
+          }
+        } catch (e) {}
+      }
+
+      // 2. Busca dados frescos da API
+      try {
+        const fresh = await IBJP.apiGet('public');
+        lastFetchTs = Date.now();
+        const prevStr = state.data ? JSON.stringify(state.data.events) + JSON.stringify(state.data.settings) : '';
+        const nextStr = JSON.stringify(fresh.events) + JSON.stringify(fresh.settings);
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: fresh }));
+        if (prevStr !== nextStr || !state.data) {
+          const y = window.scrollY;
+          applyData(fresh, false);
+          if (silent) window.scrollTo(0, y);
+        } else {
+          setOfflineStatus(false, fresh.updatedAt);
+        }
+      } catch (err) {
+        if (state.data) {
+          setOfflineStatus(true, state.cachedAt || state.data.updatedAt);
+        } else {
+          $('statusTxt').textContent = 'Erro ao conectar';
+          $('conteudo').innerHTML = `<div class="vazio"><i class="bi bi-wifi-off"></i>Não foi possível carregar o calendário agora.<br><small>${IBJP.escH(err.message)}</small></div>`;
+        }
+      }
+    }
+
+    // Revalida ao voltar para o app após 5 minutos ou quando a internet volta
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchTs > 5 * 60 * 1000) {
+        loadData(true);
+      }
+    });
+    window.addEventListener('online', () => loadData(true));
+    window.addEventListener('offline', () => setOfflineStatus(true, state.cachedAt));
+
+    // ── PWA SERVICE WORKER & INSTALAÇÃO ANDROID / IPHONE ──
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (!localStorage.getItem('ibjp-pwa-dismissed')) {
+        $('pwaBar').classList.add('on');
+      }
+    });
+    $('btnPwaInstall').onclick = async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        $('pwaBar').classList.remove('on');
+      } else {
+        IBJP.toast('No iPhone: toque em Compartilhar ⬆️ → Adicionar à Tela de Início', 'ok');
+        $('pwaBar').classList.remove('on');
+      }
+    };
+    $('btnPwaClose').onclick = () => {
+      $('pwaBar').classList.remove('on');
+      localStorage.setItem('ibjp-pwa-dismissed', '1');
+    };
+    // Dica para iPhone (Safari não dispara beforeinstallprompt)
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (isIos && !isStandalone && !localStorage.getItem('ibjp-pwa-dismissed')) {
+      $('pwaTitle').textContent = 'Instalar no iPhone';
+      $('pwaDesc').textContent = 'Toque em Compartilhar ⬆️ e depois em "Adicionar à Tela de Início".';
+      $('btnPwaInstall').textContent = 'Entendi';
+      $('pwaBar').classList.add('on');
+    }
+
+    loadData(false);
+  })();
+  </script>
+</body>
+</html>
