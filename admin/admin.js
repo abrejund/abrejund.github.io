@@ -1636,12 +1636,14 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
               const myId = me.id || me.userId || '';
               const myLogin = String(me.login || '').toLowerCase();
               const isSelfRow = u => Boolean((myId && u.id === myId) || (myLogin && String(u.login || '').toLowerCase() === myLogin));
-              const firstSuper = allU.find(x => x.isSuperAdmin);
-              const founderId = (allU.find(x => x.isFounder) || firstSuper || {}).id || '';
-              const isMeFounder = Boolean(me.isFounder || (founderId && myId && myId === founderId) || (firstSuper && isSelfRow(firstSuper)));
+              const bySeed = allU.find(x => x.isSuperAdmin && /^(u-super-admin|u-admin-|u-opbb-admin|u-cbesp-admin)/.test(String(x.id || '')));
+              const byAdminLogin = allU.find(x => x.isSuperAdmin && String(x.login || '').toLowerCase() === 'admin');
+              const firstSuper = bySeed || byAdminLogin || allU.find(x => x.isSuperAdmin);
+              const founderId = (bySeed || byAdminLogin || allU.find(x => x.isFounder) || firstSuper || {}).id || '';
+              const isMeFounder = Boolean((founderId && myId && myId === founderId) || (firstSuper && isSelfRow(firstSuper)));
               return allU.map((u, i) => {
               const isMe = isSelfRow(u);
-              const isRowFounder = Boolean(u.isFounder || (founderId && u.id === founderId));
+              const isRowFounder = Boolean(founderId ? (u.id === founderId) : u.isFounder);
               const isOther = !isMe;
               const isProtectedOther = Boolean(u.isSuperAdmin && isOther && !(isMeFounder && !isRowFounder));
               const isLockedSelf = Boolean(isRowFounder && isMe);
