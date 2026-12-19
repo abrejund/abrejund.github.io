@@ -1630,17 +1630,22 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         <div class="tbl-wrap"><table class="tbl">
           <thead><tr><th>Nome</th><th>Login</th><th>E-mail (p/ recuperação)</th><th>Perfil</th><th>Departamentos (se restrito)</th><th>Segurança / Último Acesso</th><th>Ativo</th><th>Acesso &amp; Convite</th></tr></thead>
           <tbody>
-            ${(st.data.users || []).map((u, i) => {
-              const isMeFounder = Boolean(st.data.user && st.data.user.isFounder);
+            ${(() => {
+              const allU = st.data.users || [];
+              const firstSuper = allU.find(x => x.isSuperAdmin);
+              const founderId = (allU.find(x => x.isFounder) || firstSuper || {}).id || '';
+              const isMeFounder = Boolean(st.data.user && (st.data.user.isFounder || (founderId && st.data.user.id === founderId)));
+              return allU.map((u, i) => {
+              const isRowFounder = Boolean(u.isFounder || (founderId && u.id === founderId));
               const isOther = Boolean(st.data.user && u.id !== st.data.user.id);
-              const isProtectedOther = Boolean(u.isSuperAdmin && isOther && !(isMeFounder && !u.isFounder));
-              const isLockedSelf = Boolean(u.isFounder && st.data.user && u.id === st.data.user.id);
+              const isProtectedOther = Boolean(u.isSuperAdmin && isOther && !(isMeFounder && !isRowFounder));
+              const isLockedSelf = Boolean(isRowFounder && st.data.user && u.id === st.data.user.id);
               const dis = isProtectedOther ? 'disabled' : '';
-              const canDeleteUsr = isOther && !isProtectedOther && !u.isFounder;
+              const canDeleteUsr = isOther && !isProtectedOther && !isRowFounder;
               return `<tr style="${u.isSuperAdmin ? 'background:color-mix(in srgb,var(--brand) 6%,transparent)' : ''}">
               <td>
                 <input type="text" data-usr="${i}:name" value="${IBJP.escH(u.name)}" ${dis} style="min-width:140px">
-                ${u.isFounder ? '<div style="margin-top:3px"><span class="badge brand" style="font-size:10px"><i class="bi bi-shield-fill-check"></i> Super-Admin Fundador (Protegido)</span></div>' : (u.isSuperAdmin ? '<div style="margin-top:3px"><span class="badge info" style="font-size:10px"><i class="bi bi-shield-check"></i> Super-Admin do Hub</span></div>' : '')}
+                ${isRowFounder ? '<div style="margin-top:3px"><span class="badge brand" style="font-size:10px"><i class="bi bi-shield-fill-check"></i> Super-Admin Fundador (Protegido)</span></div>' : (u.isSuperAdmin ? '<div style="margin-top:3px"><span class="badge info" style="font-size:10px"><i class="bi bi-shield-check"></i> Super-Admin do Hub</span></div>' : '')}
               </td>
               <td><input type="text" data-usr="${i}:login" value="${IBJP.escH(u.login)}" ${dis} style="width:92px"></td>
               <td><input type="email" data-usr="${i}:email" value="${IBJP.escH(u.email || '')}" ${dis} style="min-width:155px"></td>
@@ -1660,7 +1665,8 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
                     </div>`}
               </td>
             </tr>`;
-            }).join('')}
+            }).join('');
+            })()}
           </tbody>
         </table></div>
       </div>`;
