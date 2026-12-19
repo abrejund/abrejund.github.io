@@ -908,7 +908,20 @@
     else sessionStorage.setItem(k, token);
   }
 
-  function clearSessionToken() {
+  function clearSessionToken(clearAll) {
+    if (clearAll) {
+      [sessionStorage, localStorage].forEach(store => {
+        try {
+          const toDel = [];
+          for (let i = 0; i < store.length; i++) {
+            const key = store.key(i);
+            if (key && key.indexOf('ibjp-session-token:') === 0) toDel.push(key);
+          }
+          toDel.forEach(key => store.removeItem(key));
+        } catch (_) {}
+      });
+      return;
+    }
     const k = sessionKey();
     sessionStorage.removeItem(k);
     localStorage.removeItem(k);

@@ -2910,7 +2910,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
 
   $('btnLogout').onclick = async () => {
     try { await IBJP.apiPost('logout', {}); } catch (e) {}
-    IBJP.clearSessionToken();
+    IBJP.clearSessionToken(true);
     st.page = 'dashboard';
     document.querySelectorAll('.m-item[data-page]').forEach(el => el.classList.toggle('ativo', el.dataset.page === 'dashboard'));
     $('pageTitle').textContent = PAGE_TITLES.dashboard;
