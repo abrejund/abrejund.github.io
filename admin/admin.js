@@ -1991,13 +1991,17 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
           `⛪ *${church} (${short})*`,
           `Olá, *${info.targetName}*! Segue seu acesso ao *Painel Ministerial*:`,
           '',
-          `🔐 *Link do Painel (Gestão):* ${adminUrl}`,
-          `📲 *App Público (Membresia):* ${pubUrl}`,
+          `🔐 *Painel Administrativo (Gestão):*`,
+          adminUrl,
+          '',
+          `📲 *App Público (Membresia):*`,
+          pubUrl,
+          '',
           `👤 *Usuário:* ${info.targetLogin}`,
           `🔑 *Senha de 1º acesso:* ${info.tempPassword}`,
-          `🏷️ *Perfil:* ${roleTxt}`,
+          `🛡️ *Perfil:* ${roleTxt}`,
           '',
-          `🔒 _Por segurança, ao entrar pela primeira vez o sistema pedirá para você criar sua própria senha pessoal._`
+          `🔒 _Por segurança, ao entrar pela primeira vez o sistema pedirá para você criar sua própria senha pessoal e informar seu e-mail de recuperação._`
         ].join('\n');
 
         openModal(titleLbl || 'Convite de Acesso Pronto!', `${info.targetName} (${info.targetLogin})`, `

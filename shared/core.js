@@ -585,14 +585,20 @@
   }
 
   function openWhatsApp(text) {
-    // O redirecionador do WhatsApp Web no Windows corrompe emojis em "" na URL;
-    // limpamos emojis na URL e usamos api.whatsapp.com/send para manter quebras de linha e acentos 100% íntegros.
-    const clean = String(text || '')
-      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '')
-      .replace(/^[ \t]+/gm, '')
-      .replace(/[ \t]{2,}/g, ' ')
-      .trim();
-    window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(clean), '_blank', 'noopener');
+    // Mantém TODOS os emojis oficiais do WhatsApp e todas as quebras de linha (\n) 100% íntegros!
+    const msg = String(text || '').replace(/\r\n/g, '\n').trim();
+    // Copia automaticamente para a área de transferência (Ctrl+V) como garantia para quem usa o app WhatsApp Desktop no Windows
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).catch(() => {});
+      }
+    } catch (_) {}
+    const isMobile = /Android|iPhone|iPad|iPod|Windows Phone/i.test(navigator.userAgent || '');
+    // No computador, abrir direto em web.whatsapp.com/send evita a página intermediária do api.whatsapp.com
+    // que junta todas as linhas em um bloco só e corrompe emojis em "" no redirecionamento do Windows.
+    const base = isMobile ? 'https://api.whatsapp.com/send?text=' : 'https://web.whatsapp.com/send?text=';
+    window.open(base + encodeURIComponent(msg), '_blank', 'noopener');
+    toast('WhatsApp aberto! Mensagem com ícones e quebras também copiada (Ctrl+V).', 'ok');
   }
 
   // ── EXPORTAR EXCEL (.xlsx estilizado via ExcelJS/XLSX ou fallback rico .xls) ──
