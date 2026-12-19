@@ -1636,6 +1636,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
               const isProtectedOther = Boolean(u.isSuperAdmin && isOther && !(isMeFounder && !u.isFounder));
               const isLockedSelf = Boolean(u.isFounder && st.data.user && u.id === st.data.user.id);
               const dis = isProtectedOther ? 'disabled' : '';
+              const canDeleteUsr = isOther && !isProtectedOther && !u.isFounder;
               return `<tr style="${u.isSuperAdmin ? 'background:color-mix(in srgb,var(--brand) 6%,transparent)' : ''}">
               <td>
                 <input type="text" data-usr="${i}:name" value="${IBJP.escH(u.name)}" ${dis} style="min-width:140px">
@@ -1650,7 +1651,14 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
                 <div style="color:var(--mut);margin-top:2px">${u.lastLoginAt ? 'Último: ' + new Date(u.lastLoginAt).toLocaleDateString('pt-BR') : 'Ainda não acessou'}</div>
               </td>
               <td style="text-align:center"><input type="checkbox" data-usr="${i}:active" ${u.active !== false ? 'checked' : ''} ${(isProtectedOther || isLockedSelf) ? 'disabled title="Conta Super-Admin Fundador não pode ser desativada"' : ''}></td>
-              <td>${isProtectedOther ? '<span class="badge mut" title="Somente o Super-Admin Fundador pode gerenciar esta conta"><i class="bi bi-lock-fill"></i> Protegido</span>' : `<button class="btn pri sm" data-reset-usr="${IBJP.escH(u.id)}" title="Definir/gerar senha temporária e abrir mensagem pronta"><i class="bi bi-send"></i> Enviar / Resetar</button>`}</td>
+              <td style="white-space:nowrap">
+                ${isProtectedOther
+                  ? '<span class="badge mut" title="Somente o Super-Admin Fundador pode gerenciar esta conta"><i class="bi bi-lock-fill"></i> Protegido</span>'
+                  : `<div style="display:flex;gap:5px;align-items:center">
+                      <button class="btn pri sm" data-reset-usr="${IBJP.escH(u.id)}" title="Definir/gerar senha temporária e abrir mensagem pronta"><i class="bi bi-send"></i> Enviar / Resetar</button>
+                      ${canDeleteUsr ? `<button class="btn danger sm" data-del-usr="${IBJP.escH(u.id)}" title="Excluir este usuário permanentemente"><i class="bi bi-trash"></i></button>` : ''}
+                    </div>`}
+              </td>
             </tr>`;
             }).join('')}
           </tbody>
@@ -2109,7 +2117,20 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         };
       });
 
-      $('btnSaveUsr').onclick = async () => {
+      document.querySelectorAll('[data-del-usr]').forEach(b => b.onclick = async () => {
+        const uid = b.dataset.delUsr;
+        const u = (st.data.users || []).find(x => x.id === uid);
+        if (!u) return;
+        if (!confirm(`Excluir permanentemente o usuário "${u.name}" (${u.login})?\n\nDica: se quiser apenas suspender o acesso temporariamente mantendo o cadastro, basta desmarcar a caixinha "Ativo" e clicar em Salvar Usuários.`)) return;
+        try {
+          const remaining = (st.data.users || []).filter(x => x.id !== uid);
+          const res = await IBJP.apiPost('save_settings', { users: remaining });
+          applyAppData(res);
+          IBJP.toast(`Usuário "${u.name}" excluído com sucesso!`);
+        } catch (err) { IBJP.toast(err.message, 'bad'); }
+      });
+
+      $('btnSaveUsr').onclick = () => runBusyBtn('btnSaveUsr', 'Salvando...', async () => {
         const list = JSON.parse(JSON.stringify(st.data.users));
         document.querySelectorAll('[data-usr]').forEach(el => {
           const [i, f] = el.dataset.usr.split(':');
@@ -2120,7 +2141,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         const res = await IBJP.apiPost('save_settings', { users: list });
         applyAppData(res);
         IBJP.toast('Usuários atualizados com segurança!');
-      };
+      });
     }
 
     if (st.cfgTab === 'integracoes') {
