@@ -1632,14 +1632,19 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
           <tbody>
             ${(() => {
               const allU = st.data.users || [];
+              const me = st.data.user || {};
+              const myId = me.id || me.userId || '';
+              const myLogin = String(me.login || '').toLowerCase();
+              const isSelfRow = u => Boolean((myId && u.id === myId) || (myLogin && String(u.login || '').toLowerCase() === myLogin));
               const firstSuper = allU.find(x => x.isSuperAdmin);
               const founderId = (allU.find(x => x.isFounder) || firstSuper || {}).id || '';
-              const isMeFounder = Boolean(st.data.user && (st.data.user.isFounder || (founderId && st.data.user.id === founderId)));
+              const isMeFounder = Boolean(me.isFounder || (founderId && myId && myId === founderId) || (firstSuper && isSelfRow(firstSuper)));
               return allU.map((u, i) => {
+              const isMe = isSelfRow(u);
               const isRowFounder = Boolean(u.isFounder || (founderId && u.id === founderId));
-              const isOther = Boolean(st.data.user && u.id !== st.data.user.id);
+              const isOther = !isMe;
               const isProtectedOther = Boolean(u.isSuperAdmin && isOther && !(isMeFounder && !isRowFounder));
-              const isLockedSelf = Boolean(isRowFounder && st.data.user && u.id === st.data.user.id);
+              const isLockedSelf = Boolean(isRowFounder && isMe);
               const dis = isProtectedOther ? 'disabled' : '';
               const canDeleteUsr = isOther && !isProtectedOther && !isRowFounder;
               return `<tr style="${u.isSuperAdmin ? 'background:color-mix(in srgb,var(--brand) 6%,transparent)' : ''}">
