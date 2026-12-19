@@ -1926,16 +1926,17 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         const s = st.data.settings || {};
         const church = s.churchName || 'Igreja Batista no Jardim Paulista';
         const short = s.shortName || 'IBJP';
-        const adminUrl = s.publicUrl
-          ? s.publicUrl.replace(/\/?$/, '/admin/')
-          : `${window.location.origin}${window.location.pathname}`;
+        const orgSlug = (st.data && st.data.orgSlug) || IBJP.getOrgSlug();
+        const adminUrl = IBJP.buildOrgUrl('admin/', orgSlug);
+        const pubUrl = IBJP.buildOrgUrl('', orgSlug);
         const roleObj = (st.data.roles || []).find(r => r.id === info.targetRole);
         const roleTxt = info.targetRoleName || (roleObj ? roleObj.name : info.targetRole);
         const msgReady = [
           `⛪ *${church} (${short})*`,
           `Olá, *${info.targetName}*! Segue seu acesso ao *Painel Ministerial*:`,
           '',
-          `🔗 *Link do Painel:* ${adminUrl}`,
+          `🔐 *Link do Painel (Gestão):* ${adminUrl}`,
+          `📲 *App Público (Membresia):* ${pubUrl}`,
           `👤 *Usuário:* ${info.targetLogin}`,
           `🔑 *Senha de 1º acesso:* ${info.tempPassword}`,
           `🏷️ *Perfil:* ${roleTxt}`,
