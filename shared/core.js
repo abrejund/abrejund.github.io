@@ -899,8 +899,8 @@
     return sessionStorage.getItem(k) || localStorage.getItem(k) || '';
   }
 
-  function setSessionToken(token, remember) {
-    const k = sessionKey();
+  function setSessionToken(token, remember, slug) {
+    const k = sessionKey(slug);
     sessionStorage.removeItem(k);
     localStorage.removeItem(k);
     if (!token) return;
@@ -931,6 +931,7 @@
     confirm_password_reset: 'Redefinindo senha...',
     create_org: 'Criando nova planilha no Google Drive...',
     update_org: 'Atualizando organização no Hub...',
+    switch_org: 'Alternando organização no Hub...',
     ai_extract: 'Analisando programação com IA...',
     send_test_email: 'Enviando e-mail HTML...',
     send_test_telegram: 'Enviando mensagem no Telegram...',

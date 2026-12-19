@@ -63,6 +63,41 @@
 
   function isSuperAdmin() { return Boolean(st.data && st.data.user && st.data.user.isSuperAdmin); }
 
+  async function switchToOrg(targetSlug, opts) {
+    const clean = String(targetSlug || '').trim().toLowerCase();
+    const activeSlug = (st.data && st.data.orgSlug) || IBJP.getOrgSlug();
+    if (!clean) return;
+    if (clean === activeSlug) {
+      if (opts && opts.cfgTab) st.cfgTab = opts.cfgTab;
+      if (opts && opts.page) goPage(opts.page);
+      return;
+    }
+    try {
+      const res = await IBJP.apiPost('switch_org', { targetOrg: clean });
+      const wasRemembered = Boolean(localStorage.getItem(`ibjp-session-token:${activeSlug.toLowerCase()}`));
+      IBJP.setSessionToken(res.token, wasRemembered, clean);
+      try {
+        const nextUrl = IBJP.withOrg(window.location.pathname, clean);
+        window.history.replaceState(null, '', nextUrl);
+      } catch (_) {}
+      st.layer = 'TODOS';
+      st.ministryId = '';
+      st.spaceId = '';
+      st.statusFilter = 'TODOS';
+      st.query = '';
+      if (opts && opts.cfgTab) st.cfgTab = opts.cfgTab;
+      const destPage = (opts && opts.page) || 'dashboard';
+      st.page = destPage;
+      document.querySelectorAll('.m-item[data-page]').forEach(el => el.classList.toggle('ativo', el.dataset.page === destPage));
+      $('pageTitle').textContent = PAGE_TITLES[destPage] || 'Painel';
+      applyAppData(res);
+      IBJP.toast(res.message || `Você entrou em ${(res.settings && res.settings.shortName) || clean}!`, 'ok');
+    } catch (err) {
+      IBJP.toast(err.message || 'Não foi possível alternar de organização.', 'bad');
+      if ($('sbOrgSelect')) $('sbOrgSelect').value = activeSlug;
+    }
+  }
+
   function allowedMinistries() {
     if (!st.data) return [];
     const all = st.data.ministries || [];
@@ -154,6 +189,19 @@
     if ($('menuMensagens')) $('menuMensagens').style.display = showMsgs ? 'flex' : 'none';
     if ($('menuTelao')) $('menuTelao').style.display = showTelao ? 'flex' : 'none';
     if ($('menuOrgs')) $('menuOrgs').style.display = showOrgs ? 'flex' : 'none';
+    if ($('sbOrgSwitchBox') && $('sbOrgSelect')) {
+      const orgList = (data.orgs && data.orgs.length ? data.orgs : (data.hubOrgs || [])).filter(o => o.active !== false);
+      if (showOrgs && orgList.length > 1) {
+        const iconOf = t => t === 'associacao' ? '🏛️' : (t === 'ordem' ? '🤝' : (t === 'convencao' ? '📜' : '⛪'));
+        $('sbOrgSelect').innerHTML = orgList.map(o =>
+          `<option value="${IBJP.escH(o.slug)}" ${o.slug === activeSlug ? 'selected' : ''}>${iconOf(o.type)} ${IBJP.escH(o.shortName || o.slug)}${o.slug === (data.defaultOrg || 'abrejund') ? ' (Hub)' : ''}</option>`
+        ).join('');
+        $('sbOrgSelect').onchange = e => switchToOrg(e.target.value);
+        $('sbOrgSwitchBox').style.display = 'block';
+      } else {
+        $('sbOrgSwitchBox').style.display = 'none';
+      }
+    }
     if ($('menuAuditoria')) $('menuAuditoria').style.display = showAudit ? 'flex' : 'none';
     if ($('menuConfig')) $('menuConfig').style.display = showCfg ? 'flex' : 'none';
     if ($('secAdminLbl')) $('secAdminLbl').style.display = (showOrgs || showAudit || showCfg) ? 'block' : 'none';
@@ -2517,8 +2565,11 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
                   </td>
                   <td style="white-space:nowrap">
                     <div style="display:flex;gap:5px;flex-wrap:wrap">
+                      ${!isCur && o.active !== false
+                        ? `<button class="btn pri sm" data-switch-org="${IBJP.escH(o.slug)}" title="Entrar direto no painel desta organização (1 clique, sem senha)"><i class="bi bi-lightning-charge-fill"></i> Entrar</button>`
+                        : `<span class="badge ok" style="align-self:center">Aberto</span>`}
+                      ${o.active !== false ? `<button class="btn sm" data-switch-org-users="${IBJP.escH(o.slug)}" title="Abrir direto em Usuários & Logins desta organização"><i class="bi bi-people"></i> Usuários</button>` : ''}
                       <a class="btn sm" href="${IBJP.escH(urlPub)}" target="_blank" title="Abrir App Público (PWA)"><i class="bi bi-phone"></i> App</a>
-                      <a class="btn sm" href="${IBJP.escH(urlAdm)}" title="Abrir Painel Administrativo desta organização"><i class="bi bi-sliders"></i> Admin</a>
                       <a class="btn sm" href="${IBJP.escH(urlTel)}" target="_blank" title="Abrir Telão 16:9"><i class="bi bi-easel2"></i></a>
                       <a class="btn sm" href="${IBJP.escH(urlCar)}" target="_blank" title="Abrir Cartaz A4 QR Code"><i class="bi bi-qr-code"></i></a>
                       <button class="btn ghost sm" data-copy-org="${IBJP.escH(urlPub)}" title="Copiar link público da organização"><i class="bi bi-clipboard"></i></button>
@@ -2535,6 +2586,8 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
 
   function bindOrgsEvents() {
     if ($('btnNewOrg')) $('btnNewOrg').onclick = openCreateOrgModal;
+    document.querySelectorAll('[data-switch-org]').forEach(b => b.onclick = () => switchToOrg(b.dataset.switchOrg, { page: 'dashboard' }));
+    document.querySelectorAll('[data-switch-org-users]').forEach(b => b.onclick = () => switchToOrg(b.dataset.switchOrgUsers, { page: 'config', cfgTab: 'usuarios' }));
     document.querySelectorAll('[data-copy-org]').forEach(b => b.onclick = () => {
       navigator.clipboard.writeText(b.dataset.copyOrg).then(() => IBJP.toast('Link público copiado!'));
     });
