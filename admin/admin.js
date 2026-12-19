@@ -586,39 +586,52 @@
     $('modalVeu').classList.remove('on');
   }
 
-  // ── MODAL DE TROCA DE SENHA (OBRIGATÓRIA OU VOLUNTÁRIA) ──
+  // ── MODAL DE CONTA, E-MAIL DE RECUPERAÇÃO E TROCA DE SENHA ──
   function openChangePasswordModal(forced) {
+    const curEmail = (st.data && st.data.user && st.data.user.email) || '';
     const html = `
       <div class="live-check ${forced ? 'warn' : 'ok'}">
         <i class="bi bi-shield-lock"></i>
         ${forced
-          ? '<strong>Troca de senha obrigatória:</strong> você entrou com uma senha temporária gerada pela administração. Defina agora sua senha pessoal — ela é criptografada (hash + salt + pepper) e ninguém conseguirá visualizá-la na planilha.'
-          : 'Sua nova senha será armazenada exclusivamente em formato criptografado irreversível (nem o administrador nem quem abrir a planilha consegue vê-la).'}
+          ? '<strong>1º Acesso — Proteja sua conta:</strong> defina sua senha pessoal (criptografada na nuvem; ninguém consegue vê-la) e informe seu e-mail para poder recuperar o acesso sozinho em <em>"Esqueci minha senha"</em>.'
+          : 'Cadastre ou atualize seu <strong>e-mail de recuperação</strong> abaixo. Se quiser alterar também a sua senha, basta preencher os campos de senha (opcional).'}
       </div>
       <form id="pwdForm">
+        <div class="f-group">
+          <label><i class="bi bi-envelope-at"></i> Seu E-mail (para recuperação de senha)</label>
+          <input id="pwEmail" type="email" autocomplete="email" value="${IBJP.escH(curEmail)}" placeholder="seu-email@gmail.com">
+          <div style="font-size:11px;color:var(--mut);margin-top:4px">
+            ${forced
+              ? 'Opcional, mas recomendado — permite receber código de 6 dígitos caso esqueça a senha no futuro.'
+              : 'Para salvar apenas o e-mail, deixe os campos de senha abaixo em branco.'}
+          </div>
+        </div>
         ${forced ? '' : `
+          <div style="margin:14px 0 10px;padding-top:12px;border-top:1px solid var(--linha);font-size:12px;font-weight:700;color:var(--txt2)">
+            <i class="bi bi-key"></i> Alterar Senha Pessoal <span style="font-weight:500;color:var(--mut)">(opcional)</span>
+          </div>
           <div class="f-group">
-            <label>Senha Atual *</label>
-            <input id="pwCur" type="password" autocomplete="current-password" required>
+            <label>Senha Atual</label>
+            <input id="pwCur" type="password" autocomplete="current-password" placeholder="Preencha só se for trocar a senha">
           </div>
         `}
         <div class="f-group">
-          <label>Nova Senha Pessoal * (mín. 6 caracteres)</label>
-          <input id="pwNew1" type="password" autocomplete="new-password" minlength="6" required>
+          <label>Nova Senha Pessoal ${forced ? '* ' : ''}(mín. 6 caracteres)</label>
+          <input id="pwNew1" type="password" autocomplete="new-password" minlength="6" ${forced ? 'required' : 'placeholder="Deixe em branco para manter a senha atual"'}>
         </div>
         <div class="f-group">
-          <label>Confirmar Nova Senha *</label>
-          <input id="pwNew2" type="password" autocomplete="new-password" minlength="6" required>
+          <label>Confirmar Nova Senha ${forced ? '*' : ''}</label>
+          <input id="pwNew2" type="password" autocomplete="new-password" minlength="6" ${forced ? 'required' : 'placeholder="Repita a nova senha"'}>
         </div>
         <div id="pwErr" class="login-err"></div>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
           ${forced ? '' : '<button type="button" class="btn" id="btnCancelPw">Cancelar</button>'}
-          <button type="submit" class="btn pri"><i class="bi bi-shield-check"></i> Salvar Nova Senha</button>
+          <button type="submit" class="btn pri"><i class="bi bi-shield-check"></i> ${forced ? 'Salvar Senha e Entrar' : 'Salvar Alterações'}</button>
         </div>
       </form>
     `;
     openModal(
-      forced ? 'Defina sua Nova Senha Pessoal' : 'Alterar Minha Senha',
+      forced ? '1º Acesso — Defina sua Senha e E-mail' : 'Minha Conta & Senha',
       st.data && st.data.user ? `${st.data.user.name} (${st.data.user.login})` : '',
       html, false, forced
     );
@@ -627,18 +640,30 @@
       e.preventDefault();
       const errBox = $('pwErr');
       errBox.classList.remove('on');
+      const email = ($('pwEmail') ? $('pwEmail').value : '').trim().toLowerCase();
       const p1 = $('pwNew1').value;
       const p2 = $('pwNew2').value;
-      if (p1.length < 6) { errBox.textContent = 'A nova senha deve ter pelo menos 6 caracteres.'; errBox.classList.add('on'); return; }
-      if (p1 !== p2) { errBox.textContent = 'As duas senhas digitadas não conferem.'; errBox.classList.add('on'); return; }
+      const curPwd = $('pwCur') ? $('pwCur').value : '';
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errBox.textContent = 'Informe um endereço de e-mail válido (ex.: nome@gmail.com).';
+        errBox.classList.add('on');
+        return;
+      }
+      const wantsPasswordChange = forced || Boolean(p1 || p2);
+      if (wantsPasswordChange) {
+        if (!forced && !curPwd) { errBox.textContent = 'Informe sua senha atual para confirmar a troca de senha.'; errBox.classList.add('on'); return; }
+        if (p1.length < 6) { errBox.textContent = 'A nova senha deve ter pelo menos 6 caracteres.'; errBox.classList.add('on'); return; }
+        if (p1 !== p2) { errBox.textContent = 'As duas senhas digitadas não conferem.'; errBox.classList.add('on'); return; }
+      }
       try {
         const res = await IBJP.apiPost('change_password', {
-          currentPassword: $('pwCur') ? $('pwCur').value : '',
-          newPassword: p1
+          currentPassword: wantsPasswordChange ? curPwd : '',
+          newPassword: wantsPasswordChange ? p1 : '',
+          email
         });
         closeModal(true);
         applyAppData(res);
-        IBJP.toast(res.message || 'Senha atualizada com segurança!');
+        IBJP.toast(res.message || 'Dados da conta atualizados com segurança!');
       } catch (err) {
         errBox.textContent = err.message;
         errBox.classList.add('on');
@@ -2710,7 +2735,34 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
   if ($('btnFillSec')) $('btnFillSec').onclick = () => { $('inpLogin').value = 'secretaria'; $('inpPass').value = 'ibjp2027'; };
   $('btnFillLider').onclick = () => { $('inpLogin').value = 'lider'; $('inpPass').value = 'lider2027'; };
 
-  // Fluxo "Esqueci minha senha" na tela de Login
+  // Fluxo "Esqueci minha senha" na tela de Login (com aviso anti-spam e cooldown de 60s)
+  let recCooldownTimer = null;
+  function clearRecCooldown() {
+    if (recCooldownTimer) { clearInterval(recCooldownTimer); recCooldownTimer = null; }
+    const btn = $('btnRecSend');
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-envelope-check"></i> Enviar Código de Recuperação';
+    }
+  }
+  function startRecCooldown(seconds) {
+    clearRecCooldown();
+    let left = seconds || 60;
+    const btn = $('btnRecSend');
+    if (!btn) return;
+    btn.disabled = true;
+    btn.innerHTML = `<i class="bi bi-hourglass-split"></i> Reenviar código em ${left}s`;
+    recCooldownTimer = setInterval(() => {
+      left--;
+      if (left <= 0) {
+        clearRecCooldown();
+        if (btn) btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Reenviar Código de Recuperação';
+      } else if (btn) {
+        btn.innerHTML = `<i class="bi bi-hourglass-split"></i> Reenviar código em ${left}s`;
+      }
+    }, 1000);
+  }
+
   function toggleRecover(show) {
     $('loginForm').style.display = show ? 'none' : 'block';
     $('recoverBox').style.display = show ? 'block' : 'none';
@@ -2720,6 +2772,10 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
       $('recLogin').value = $('inpLogin').value;
       $('recoverConfirmForm').style.display = 'none';
       $('recDevHint').style.display = 'none';
+      if ($('recAntiSpamCard')) $('recAntiSpamCard').style.display = 'none';
+      clearRecCooldown();
+    } else {
+      clearRecCooldown();
     }
   }
   $('btnShowRecover').onclick = () => toggleRecover(true);
@@ -2730,19 +2786,26 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
     const btn = $('btnRecSend');
     btn.disabled = true;
     $('loginErr').classList.remove('on');
+    let sentOk = false;
     try {
       const r = await IBJP.apiPost('request_password_reset', { login: $('recLogin').value.trim() });
+      sentOk = true;
       $('loginOk').textContent = r.message || 'Código enviado!';
       $('loginOk').style.display = 'block';
       $('recoverConfirmForm').style.display = 'block';
+      if ($('recSenderAddr')) $('recSenderAddr').textContent = r.senderEmail || 'calendarioabrejund@gmail.com';
+      if ($('recAntiSpamCard')) $('recAntiSpamCard').style.display = 'block';
       if (r.devCode) {
         $('recDevHint').innerHTML = `<strong><i class="bi bi-laptop"></i> Modo Simulador Local:</strong> código OTP gerado para <code>${IBJP.escH(r.devEmail)}</code>: <strong style="font-size:15px;letter-spacing:2px">${IBJP.escH(r.devCode)}</strong> (no Google Apps Script este código vai por e-mail real).`;
         $('recDevHint').style.display = 'block';
       }
+      startRecCooldown(60);
     } catch (err) {
       $('loginErr').textContent = err.message;
       $('loginErr').classList.add('on');
-    } finally { btn.disabled = false; }
+    } finally {
+      if (!sentOk) btn.disabled = false;
+    }
   };
 
   $('recoverConfirmForm').onsubmit = async e => {

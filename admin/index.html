@@ -568,6 +568,18 @@
           <button id="btnRecSend" class="btn pri" type="submit" style="width:100%"><i class="bi bi-envelope-check"></i> Enviar Código de Recuperação</button>
         </form>
 
+        <div id="recAntiSpamCard" style="display:none;margin-top:10px;padding:11px 12px;border-radius:10px;border:1px solid var(--linha);background:var(--bg);font-size:11.8px;line-height:1.5;color:var(--txt2)">
+          <div style="font-weight:700;color:var(--txt);margin-bottom:5px;display:flex;align-items:center;gap:6px">
+            <i class="bi bi-envelope-paper-heart" style="color:var(--brand)"></i> Confira sua Caixa de Entrada
+          </div>
+          <div style="margin-bottom:6px">Remetente: <code id="recSenderAddr" style="font-size:11px;font-weight:700">calendarioabrejund@gmail.com</code></div>
+          <ul style="margin:0;padding-left:16px;display:flex;flex-direction:column;gap:3px">
+            <li>Se não aparecer em até 1 minuto, verifique as pastas <strong>Spam / Lixo Eletrônico</strong> ou <strong>Promoções</strong>.</li>
+            <li>Se estiver no Spam, clique em <strong>"Não é spam"</strong> para os próximos avisos chegarem direto na caixa principal.</li>
+            <li>Ainda sem e-mail cadastrado? Peça ao administrador ou cadastre em <strong>Conta</strong> após entrar.</li>
+          </ul>
+        </div>
+
         <div id="recDevHint" class="live-check warn" style="display:none;margin-top:10px"></div>
 
         <form id="recoverConfirmForm" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--linha)">
@@ -653,7 +665,7 @@
           </div>
         </div>
         <div style="display:flex;gap:6px">
-          <button id="btnMyPass" class="btn-sair" style="flex:1" title="Alterar minha senha"><i class="bi bi-key"></i> <span>Senha</span></button>
+          <button id="btnMyPass" class="btn-sair" style="flex:1" title="Meu e-mail de recuperação e senha"><i class="bi bi-person-gear"></i> <span>Conta</span></button>
           <button id="btnLogout" class="btn-sair" style="flex:1" title="Sair do painel"><i class="bi bi-box-arrow-left"></i> <span>Sair</span></button>
         </div>
       </div>
@@ -703,6 +715,6 @@
   <script src="../shared/planilha-mes.js?v=2.0.4"></script>
   <script src="../shared/qrcode-mini.js?v=2.0.4"></script>
   <script src="../shared/telao-render.js?v=2.0.4"></script>
-  <script src="admin.js?v=2.0.14"></script>
+  <script src="admin.js?v=2.0.15"></script>
 </body>
 </html>
