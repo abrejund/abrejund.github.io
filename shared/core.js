@@ -585,7 +585,14 @@
   }
 
   function openWhatsApp(text) {
-    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    // O redirecionador do WhatsApp Web no Windows corrompe emojis em "" na URL;
+    // limpamos emojis na URL e usamos api.whatsapp.com/send para manter quebras de linha e acentos 100% íntegros.
+    const clean = String(text || '')
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, '')
+      .replace(/^[ \t]+/gm, '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+    window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(clean), '_blank', 'noopener');
   }
 
   // ── EXPORTAR EXCEL (.xlsx estilizado via ExcelJS/XLSX ou fallback rico .xls) ──
