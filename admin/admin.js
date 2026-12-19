@@ -2017,7 +2017,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
                 </label>`).join('')}
               </div>
             </div>
-            ${isSuperAdmin() ? `
+            ${(isSuperAdmin() && ((st.data && st.data.orgSlug) || IBJP.getOrgSlug()) === ((st.data && st.data.defaultOrg) || 'abrejund')) ? `
             <div class="f-group full" id="nuSuperBox" style="display:none;background:var(--bg-subtle);border:1px dashed var(--brand);border-radius:10px;padding:9px 12px">
               <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--txt);margin:0">
                 <input id="nuIsSuper" type="checkbox" style="width:auto;margin:0">
