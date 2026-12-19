@@ -244,7 +244,8 @@
     mensagens: 'Mensagens, E-mail & Envios Automáticos',
     orgs: 'Organizações do Hub (Super-Admin)',
     auditoria: 'Log de Auditoria & Segurança',
-    config: 'Configurações White-Label'
+    config: 'Configurações White-Label',
+    ajuda: 'Ajuda & Manual de Uso'
   };
 
   function goPage(page) {
@@ -270,6 +271,7 @@
     else if (st.page === 'orgs') { root.innerHTML = renderOrgs(); bindOrgsEvents(); }
     else if (st.page === 'auditoria') { root.innerHTML = renderAuditoria(); bindAuditoriaEvents(); }
     else if (st.page === 'config') { root.innerHTML = renderConfig(); bindConfigEvents(); }
+    else if (st.page === 'ajuda') { root.innerHTML = renderAjuda(); bindAjudaEvents(); }
     bindPageEvents();
   }
 
@@ -2781,6 +2783,176 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
         btn.innerHTML = '<i class="bi bi-building-add"></i> Criar Espaço &amp; Gerar Convite';
       }
     };
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 8. AJUDA & MANUAL INTERATIVO (ESPÍRITO BATISTA DE COOPERAÇÃO)
+  // ═══════════════════════════════════════════════════════════════════════════
+  function renderAjuda() {
+    const s = (st.data && st.data.settings) || {};
+    const orgSlug = (st.data && st.data.orgSlug) || IBJP.getOrgSlug();
+    const short = s.shortName || orgSlug.toUpperCase();
+    const church = s.churchName || short;
+    const pubUrl = IBJP.buildOrgUrl('', orgSlug);
+    const telaoUrl = IBJP.buildOrgUrl('telao/', orgSlug);
+    const cartazUrl = IBJP.buildOrgUrl('cartaz/', orgSlug);
+
+    return `
+      <div class="help-hero">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;opacity:.85;margin-bottom:4px">
+          <i class="bi bi-heart-fill"></i> Propósito da Ferramenta · Espírito Batista de Cooperação
+        </div>
+        <h2>Agenda Regional Unificada + Autonomia Total para Cada Igreja</h2>
+        <p>
+          Esta ferramenta nasceu para fortalecer a <strong>cooperação entre as igrejas batistas da região</strong>:
+          reunir em um só lugar as programações da <strong>ABREJUND</strong>, <strong>OPBB</strong>, <strong>CBESP / CBB</strong>
+          e eventos abertos das igrejas irmãs — mantendo, ao mesmo tempo, um <strong>espaço exclusivo, isolado e autônomo</strong>
+          para cada igreja local administrar seu próprio calendário com identidade, cores, departamentos e liderança próprias.
+        </p>
+        <div class="help-pillars">
+          <div class="help-pillar">
+            <b><i class="bi bi-diagram-3-fill"></i> Cooperação sem Duplicidade</b>
+            <span>Quando a ABREJUND, a OPBB ou a CBESP atualizam uma data, todas as igrejas conectadas visualizam automaticamente — evitando choques de agenda no planejamento anual.</span>
+          </div>
+          <div class="help-pillar">
+            <b><i class="bi bi-house-heart-fill"></i> Autonomia da Igreja Local</b>
+            <span>Cada igreja possui sua própria base isolada, sua identidade visual, seus ministérios e seus usuários. Nenhuma igreja altera a agenda ou os dados de outra.</span>
+          </div>
+          <div class="help-pillar">
+            <b><i class="bi bi-broadcast"></i> Cadastrou 1 vez, Publicou em Tudo</b>
+            <span>Um evento salvo aqui já aparece no <strong>App Público (PC e Celular)</strong>, no <strong>Telão 16:9</strong> para o culto, no <strong>Cartaz A4 com QR Code</strong> e nas mensagens prontas de WhatsApp.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="help-steps">
+        <div class="help-step">
+          <div class="num">1</div>
+          <h3>Identidade &amp; Equipe</h3>
+          <p>Em <strong>Configurações</strong>, defina o nome, endereço, horários de cultos, cores da igreja, departamentos, espaços físicos e crie logins com senha temporária para pastores, secretária e líderes.</p>
+          ${canManageSettings() ? '<button class="btn sm" data-go="config"><i class="bi bi-sliders"></i> Abrir Configurações</button>' : ''}
+        </div>
+        <div class="help-step">
+          <div class="num">2</div>
+          <h3>Cadastre ou Importe com IA</h3>
+          <p>Clique em <strong>+ Novo Evento</strong> (com recorrência semanal/mensal e arrastar-e-soltar no mês) ou use <strong>Importar com IA</strong> para ler um PDF, foto de cartaz ou lista do WhatsApp em segundos.</p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn sm" data-go="calendario"><i class="bi bi-calendar3"></i> Calendário</button>
+            ${can('importAI') ? '<button class="btn sm" data-go="importar"><i class="bi bi-stars"></i> Importar IA</button>' : ''}
+          </div>
+        </div>
+        <div class="help-step">
+          <div class="num">3</div>
+          <h3>Conflitos &amp; Mural Regional</h3>
+          <p>O semáforo avisa na hora: 🟢 <strong>Livre</strong>, 🟡 <strong>Atenção</strong> (data regional ou equipe de mídia/louvor dividida) e 🔴 <strong>Conflito</strong> (mesmo espaço/horário). Marque <em>"Compartilhar no Mural Regional"</em> em aniversários e cultos abertos.</p>
+          <button class="btn sm" data-help-planilha="1"><i class="bi bi-table"></i> Ver Visão Planilha</button>
+        </div>
+        <div class="help-step">
+          <div class="num">4</div>
+          <h3>Divulgue para a Membresia</h3>
+          <p>Envie o link público nos grupos da igreja (instala como aplicativo no celular sem loja!), imprima o <strong>Cartaz A4 com QR Code</strong> para o mural e abra o <strong>Telão 16:9</strong> no projetor antes do culto.</p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <a class="btn sm" href="${IBJP.escH(pubUrl)}" target="_blank"><i class="bi bi-phone"></i> App</a>
+            <a class="btn sm" href="${IBJP.escH(telaoUrl)}" target="_blank"><i class="bi bi-easel2"></i> Telão</a>
+            <a class="btn sm" href="${IBJP.escH(cartazUrl)}" target="_blank"><i class="bi bi-qr-code"></i> Cartaz</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2-eq" style="margin-bottom:16px">
+        <div class="panel">
+          <div class="panel-head">
+            <h2><i class="bi bi-people-fill" style="color:var(--brand)"></i> Perfis de Acesso (Menu Limpo por Função)</h2>
+          </div>
+          <div class="list-row"><div class="info"><b>Administrador Geral</b><small>Acesso completo à igreja/associação: agenda, aprovações, IA, avisos, usuários, perfis, identidade e auditoria.</small></div></div>
+          <div class="list-row"><div class="info"><b>Secretaria (Gestão Ampla)</b><small>Gerencia todo o calendário, aprova pré-agendamentos, importa com IA e dispara avisos (sem menus técnicos).</small></div></div>
+          <div class="list-row"><div class="info"><b>Pastor (Agenda &amp; Aprovações)</b><small>Visão limpa e direta para acompanhar a agenda, aprovar datas de departamentos e enviar avisos semanais.</small></div></div>
+          <div class="list-row"><div class="info"><b>Líder de Departamento</b><small>Pré-agenda eventos apenas dos seus próprios ministérios (aguardando aprovação pastoral/secretaria).</small></div></div>
+          <div class="list-row"><div class="info"><b>Equipe de Mídia / Telão</b><small>Acesso focado em Telão 16:9, Cartaz A4 com QR Code e textos prontos de avisos da semana.</small></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2><i class="bi bi-share-fill" style="color:var(--brand)"></i> Compartilhar o App de ${IBJP.escH(short)}</h2>
+          </div>
+          <p style="font-size:12.5px;color:var(--txt2);margin:0 0 10px;line-height:1.55">
+            Envie o link oficial de <strong>${IBJP.escH(church)}</strong> para os membros acompanharem a programação pelo celular ou computador (sem precisar de login nem senha):
+          </p>
+          <div style="background:var(--bg-subtle);border:1px dashed var(--brand);border-radius:10px;padding:10px 12px;font-family:monospace;font-size:12px;word-break:break-all;margin-bottom:10px">
+            ${IBJP.escH(pubUrl)}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+            <button class="btn zap sm" id="btnHelpZapApp"><i class="bi bi-whatsapp"></i> Enviar Convite no WhatsApp</button>
+            <button class="btn pri sm" id="btnHelpCopyApp"><i class="bi bi-clipboard"></i> Copiar Link Público</button>
+          </div>
+          <div class="live-check ok" style="margin:0">
+            <i class="bi bi-shield-check"></i>
+            <div>
+              <strong>Dica de Segurança:</strong> clique no botão <strong>Conta</strong> no rodapé do menu lateral para cadastrar seu <strong>e-mail de recuperação</strong>. Assim você consegue recuperar sua senha sozinho em <em>"Esqueci minha senha"</em>.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel help-faq">
+        <div class="panel-head">
+          <h2><i class="bi bi-question-circle-fill" style="color:var(--brand)"></i> Perguntas Frequentes (FAQ)</h2>
+        </div>
+        <details open>
+          <summary>Como os membros instalam o calendário como aplicativo no celular?</summary>
+          <p>Basta abrir o link público no celular (Chrome no Android ou Safari no iPhone) e tocar em <strong>"Instalar App"</strong> (ou <em>Compartilhar → Adicionar à Tela de Início</em> no iPhone). O ícone aparece na tela do celular com a sigla e as cores da sua igreja, funcionando até sem internet.</p>
+        </details>
+        <details>
+          <summary>Como funciona o Mural Regional e o compartilhamento de aniversários de igreja?</summary>
+          <p>Ao criar ou editar um evento local (como o <strong>Aniversário da Igreja</strong>, um Congresso de Jovens ou Conferência aberta às coirmãs), marque a caixinha <strong>"Compartilhar no Mural Regional (ABREJUND / Coirmãs)"</strong>. Esse evento aparecerá automaticamente na aba de eventos regionais da ABREJUND, facilitando a cooperação e evitando datas sobrepostas.</p>
+        </details>
+        <details>
+          <summary>Como funciona o Telão 16:9 para passar os avisos antes do culto?</summary>
+          <p>Em <strong>Avisos &amp; Envios → Telão / Projetor (16:9)</strong> você escolhe o período (próximos 7 ou 14 dias), o estilo visual (Vinho, Azul, Grafite, Escuro), adiciona um aviso extra opcional e pode tanto <strong>baixar a imagem em Full HD (PNG)</strong> para colocar no PowerPoint/EasyWorship/OBS quanto abrir o <strong>Modo Projetor ao Vivo</strong> direto no navegador.</p>
+        </details>
+        <details>
+          <summary>Posso editar ou mudar um evento de data rapidamente?</summary>
+          <p>Sim! No <strong>Calendário (visão Mês)</strong> você pode simplesmente <strong>arrastar e soltar</strong> um evento de um dia para o outro (com botão <em>Desfazer</em> imediato se soltar errado), ou clicar em qualquer evento para editar todos os detalhes. Na visão <strong>Planilha Mensal</strong> você enxerga todos os departamentos lado a lado para evitar acúmulo de datas no mesmo fim de semana.</p>
+        </details>
+        <details>
+          <summary>Esqueci minha senha ou quero trocar meu e-mail — o que faço?</summary>
+          <p>Se você já cadastrou seu e-mail no botão <strong>Conta</strong> (rodapé do menu), clique em <strong>"Esqueci minha senha"</strong> na tela de login para receber um código de 6 dígitos por e-mail (confira também Spam/Promoções). Se ainda não tinha e-mail cadastrado, peça ao Administrador da igreja para gerar uma senha temporária em <strong>Configurações → Usuários &amp; Logins</strong>.</p>
+        </details>
+        <details>
+          <summary>Esta ferramenta tem mensalidade ou custo para as igrejas da associação?</summary>
+          <p>Não! Toda a arquitetura foi desenhada para operar com <strong>custo zero (R$ 0/mês)</strong> utilizando GitHub Pages, Planilhas Google isoladas, Google Apps Script e camada gratuita da Gemini IA — para abençoar e servir as igrejas da ABREJUND em espírito de cooperação.</p>
+        </details>
+      </div>
+    `;
+  }
+
+  function bindAjudaEvents() {
+    const s = (st.data && st.data.settings) || {};
+    const orgSlug = (st.data && st.data.orgSlug) || IBJP.getOrgSlug();
+    const short = s.shortName || orgSlug.toUpperCase();
+    const church = s.churchName || short;
+    const pubUrl = IBJP.buildOrgUrl('', orgSlug);
+    if ($('btnHelpCopyApp')) {
+      $('btnHelpCopyApp').onclick = () => navigator.clipboard.writeText(pubUrl).then(() => IBJP.toast('Link público copiado!'));
+    }
+    if ($('btnHelpZapApp')) {
+      $('btnHelpZapApp').onclick = () => {
+        const txt = [
+          `⛪ *${church} (${short})*`,
+          `Acompanhe toda a nossa programação oficial, cultos e agendas da região (ABREJUND / OPBB / CBESP) em um só lugar!`,
+          '',
+          `📲 *Acesse e salve na tela do celular:*`,
+          pubUrl,
+          '',
+          `✨ _"Tudo, porém, seja feito com decência e ordem." — 1 Co 14:40_`
+        ].join('\n');
+        IBJP.openWhatsApp(txt);
+      };
+    }
+    document.querySelectorAll('[data-help-planilha]').forEach(b => b.onclick = () => {
+      st.calView = 'planilha';
+      goPage('calendario');
+    });
   }
 
   // ── LOGIN & BOOTSTRAP ──
