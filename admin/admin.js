@@ -1760,16 +1760,39 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
           <i class="bi bi-shield-lock"></i> As chaves secretas (Gemini API e Token do Telegram) são gravadas exclusivamente no servidor/Google Apps Script e <strong>nunca</strong> são expostas no App Público da membresia.
         </div>
         <div class="form-grid">
-          <div class="f-group">
-            <label>Gemini API Key (${integ.geminiApiKeyConfigured ? '✅ Configurada' : '⏳ Não configurada'})</label>
-            <input id="cfgGemKey" type="password" placeholder="Cole sua chave AIza... (deixe vazio para manter)">
-          </div>
-          <div class="f-group">
-            <label>Modelo Gemini</label>
-            <select id="cfgGemModel">
-              ${['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'].map(m => `<option value="${m}" ${integ.geminiModel === m ? 'selected' : ''}>${m}</option>`).join('')}
-            </select>
-          </div>
+          ${isSuperAdmin() ? `
+            <div class="f-group">
+              <label><i class="bi bi-shield-lock"></i> Gemini API Key — Exclusivo Super-Admin (${integ.geminiApiKeyConfigured ? '✅ Configurada no Hub' : '⏳ Não configurada'})</label>
+              <input id="cfgGemKey" type="password" placeholder="Cole sua chave gratuita AIza... (deixe vazio para manter)">
+              <div style="font-size:11px;color:var(--mut);margin-top:4px">Configurada uma única vez, atende todo o Hub (ABREJUND, IBJP, OPBB, CBESP e igrejas filhas).</div>
+            </div>
+            <div class="f-group">
+              <label>Modelo Gemini (Camada Gratuita)</label>
+              <select id="cfgGemModel">
+                ${[
+                  ['auto', '⚡ Automático — Melhor Flash Gratuito Ativo (Recomendado)'],
+                  ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite (Mais leve · Gratuito)'],
+                  ['gemini-3.8-flash', 'Gemini 3.8 Flash (Mais completo · Gratuito)'],
+                  ['gemini-3.6-flash', 'Gemini 3.6 Flash (Estável)'],
+                  ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite (Econômico)'],
+                  ['gemini-2.5-flash', 'Gemini 2.5 Flash (Legado)']
+                ].map(([val, lbl]) => `<option value="${val}" ${(integ.geminiModel || 'auto') === val ? 'selected' : ''}>${lbl}</option>`).join('')}
+              </select>
+              <div style="font-size:11px;color:var(--mut);margin-top:4px">No modo <strong>Automático</strong>, se algum modelo sair do ar ou atingir limite, o sistema troca sozinho para o próximo Flash ativo (e descobre novos modelos automaticamente).</div>
+            </div>
+          ` : `
+            <div class="f-group full">
+              <div class="live-check ${integ.geminiApiKeyConfigured ? 'ok' : 'warn'}" style="margin:0">
+                <i class="bi bi-lock-fill"></i>
+                <div>
+                  <strong>Gemini IA (Gerenciada pelo Super-Admin do Hub):</strong>
+                  ${integ.geminiApiKeyConfigured
+                    ? '✅ Ativa e pronta para uso em <strong>Importar com IA</strong> (leitura de PDFs, fotos de cartaz e textos).'
+                    : '⏳ Aguardando ativação pelo Super-Admin da ABREJUND. Enquanto isso, texto colado e CSV já funcionam normalmente.'}
+                </div>
+              </div>
+            </div>
+          `}
           <div class="f-group">
             <label>Telegram Bot Token (${integ.telegramBotConfigured ? '✅ Configurado' : '⏳ Não configurado'})</label>
             <input id="cfgTgTok" type="password" placeholder="123456:ABC-DEF... (deixe vazio para manter)">
@@ -2235,24 +2258,24 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
     }
 
     if (st.cfgTab === 'integracoes') {
-      $('btnSaveInteg').onclick = async () => {
+      $('btnSaveInteg').onclick = () => runBusyBtn('btnSaveInteg', 'Salvando...', async () => {
         const gasUrl = $('cfgGasUrl').value.trim();
         if (gasUrl) localStorage.setItem('ibjp-api-url', gasUrl);
         else localStorage.removeItem('ibjp-api-url');
 
         const integrations = Object.assign({}, st.data.settings.integrations || {}, {
-          geminiModel: $('cfgGemModel').value,
           telegramChatId: $('cfgTgChat').value.trim(),
           emailFromName: $('cfgEmName').value.trim(),
           whatsappFooter: $('cfgZapFoot').value.trim()
         });
-        if ($('cfgGemKey').value.trim()) integrations.geminiApiKeyNew = $('cfgGemKey').value.trim();
+        if (isSuperAdmin() && $('cfgGemModel')) integrations.geminiModel = $('cfgGemModel').value;
+        if (isSuperAdmin() && $('cfgGemKey') && $('cfgGemKey').value.trim()) integrations.geminiApiKeyNew = $('cfgGemKey').value.trim();
         if ($('cfgTgTok').value.trim()) integrations.telegramBotTokenNew = $('cfgTgTok').value.trim();
 
         const res = await IBJP.apiPost('save_settings', { settings: { integrations } });
         applyAppData(res);
         IBJP.toast('Integrações salvas com segurança!');
-      };
+      });
     }
   }
 
