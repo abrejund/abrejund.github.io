@@ -1460,7 +1460,7 @@
         <div class="tbl-wrap">
           <table class="tbl">
             <thead><tr>
-              <th style="width:32px"></th><th>Data</th><th>Horário</th><th>Evento</th><th>Origem</th><th>Ministério</th><th>Espaço</th><th>Status</th><th>Checagem</th>
+              <th style="width:32px"></th><th>Data Início</th><th>Data Fim</th><th>Horário</th><th>Evento</th><th>Origem</th><th>Ministério</th><th>Espaço</th><th>Status</th><th>Checagem</th>
             </tr></thead>
             <tbody>
               ${st.aiPreview.map((item, idx) => {
@@ -1475,7 +1475,8 @@
                       : '<span class="badge ok">🟢 Novo / Livre</span>'));
                 return `<tr style="${dup ? 'opacity:.65;background:color-mix(in srgb,#F59E0B 7%,transparent)' : ''}">
                   <td><input type="checkbox" data-ai-chk="${idx}" ${item._selected !== false ? 'checked' : ''}></td>
-                  <td><input type="date" data-ai-f="${idx}:startDate" value="${IBJP.escH(item.startDate)}" style="width:130px"></td>
+                  <td><input type="date" data-ai-f="${idx}:startDate" value="${IBJP.escH(item.startDate)}" style="width:128px"></td>
+                  <td><input type="date" data-ai-f="${idx}:endDate" value="${IBJP.escH(item.endDate || item.startDate)}" style="width:128px"></td>
                   <td><input type="time" data-ai-f="${idx}:startTime" value="${IBJP.escH(item.startTime || '')}" style="width:94px"></td>
                   <td>
                     <input type="text" data-ai-f="${idx}:title" value="${IBJP.escH(item.title)}" style="min-width:210px;width:100%">
