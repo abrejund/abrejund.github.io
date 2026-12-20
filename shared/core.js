@@ -1089,6 +1089,7 @@
     delete_events_batch: 'Removendo eventos duplicados em lote...',
     save_settings: 'Salvando configurações na nuvem...',
     sync_feeds: 'Sincronizando agendas cooperativas...',
+    propagate_hub_feeds: 'Propagando atualizações para todas as igrejas do Hub...',
     clear_layer_manual_events: 'Limpando eventos manuais antigos...',
     create_user: 'Criando acesso criptografado...',
     admin_reset_password: 'Gerando senha temporária...',

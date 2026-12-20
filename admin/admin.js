@@ -883,6 +883,8 @@
 
   function openEventModal(evOrDate, preset) {
     const isEdit = evOrDate && typeof evOrDate === 'object' && evOrDate.id;
+    const activeOrgSlug = ((st.data && st.data.orgSlug) || IBJP.getOrgSlug()).toLowerCase();
+    const isCbespOrg = activeOrgSlug === 'cbesp';
     const pre = preset || {};
     const ev = isEdit ? Object.assign({}, evOrDate) : {
       id: '',
@@ -901,14 +903,15 @@
       description: '',
       internalNotes: '',
       requiresMedia: true,
-      shareRegional: false
+      shareRegional: isCbespOrg
     };
 
     const mins = allowedMinistries();
     const sps = st.data.spaces || [];
     const lays = st.data.layers || [];
     const priLayerId = IBJP.getPrimaryLayerId(lays);
-    const isPrimaryEv = ev.layer === priLayerId;
+    const canShareLayer = layId => layId === priLayerId || (isCbespOrg && layId === 'CBB');
+    const isShareableEv = canShareLayer(ev.layer);
 
     const html = `
       <div id="liveConflictBox" class="live-check ok">Verificando disponibilidade em tempo real...</div>
@@ -937,12 +940,14 @@
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="efAllDay" type="checkbox" style="width:auto" ${ev.allDay ? 'checked' : ''}> Evento de dia inteiro</label>
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input id="efMedia" type="checkbox" style="width:auto" ${ev.requiresMedia ? 'checked' : ''}> Envolve equipe de Mídia / Louvor</label>
         </div>
-        <div id="shareRegionalBox" class="f-group full" style="${isPrimaryEv ? '' : 'display:none;'}background:var(--bg-subtle);border:1px dashed var(--brand);border-radius:10px;padding:9px 12px">
+        <div id="shareRegionalBox" class="f-group full" style="${isShareableEv ? '' : 'display:none;'}background:var(--bg-subtle);border:1px dashed var(--brand);border-radius:10px;padding:9px 12px">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--txt)">
             <input id="efShareReg" type="checkbox" style="width:auto;margin:0" ${ev.shareRegional ? 'checked' : ''}>
-            <span><strong>Compartilhar no Mural Regional (ABREJUND / Coirmãs)</strong></span>
+            <span><strong>${isCbespOrg ? 'Distribuir nos feeds das Igrejas & ABREJUND (CBESP / CBB)' : 'Compartilhar no Mural Regional (ABREJUND / Coirmãs)'}</strong></span>
           </label>
-          <span style="font-size:11px;color:var(--mut);margin-top:2px">Marque para Aniversário da Igreja, conferências abertas ou eventos unificados (ex.: JUBAJ) aparecerem automaticamente na agenda da ABREJUND sem duplicar aqui.</span>
+          <span style="font-size:11px;color:var(--mut);margin-top:2px">${isCbespOrg
+            ? 'Marque para marcos importantes e datas oficiais (CBESP ou CBB) aparecerem automaticamente na ABREJUND, OPBB e em todas as igrejas conectadas ao Hub.'
+            : 'Marque para Aniversário da Igreja, conferências abertas ou eventos unificados (ex.: JUBAJ) aparecerem automaticamente na agenda da ABREJUND sem duplicar aqui.'}</span>
         </div>
         <div class="f-group">
           <label>Origem / Camada</label>
@@ -1037,7 +1042,7 @@
         description: $('efDesc').value.trim(),
         internalNotes: $('efNotes').value.trim(),
         requiresMedia: $('efMedia').checked,
-        shareRegional: $('efLayer').value === priLayerId && $('efShareReg') ? $('efShareReg').checked : false
+        shareRegional: canShareLayer($('efLayer').value) && $('efShareReg') ? $('efShareReg').checked : false
       };
     }
 
@@ -1075,7 +1080,7 @@
     }
     if ($('efLayer')) {
       $('efLayer').addEventListener('change', () => {
-        if ($('shareRegionalBox')) $('shareRegionalBox').style.display = $('efLayer').value === priLayerId ? '' : 'none';
+        if ($('shareRegionalBox')) $('shareRegionalBox').style.display = canShareLayer($('efLayer').value) ? '' : 'none';
       });
     }
     ['efTitle', 'efStart', 'efEnd', 'efTimeStart', 'efTimeEnd', 'efLayer', 'efMin', 'efSpace', 'efStatus', 'efMedia'].forEach(id => {
@@ -1105,7 +1110,8 @@
         const res = await IBJP.apiPost('save_events', { events: toSave });
         closeModal();
         applyAppData(res);
-        IBJP.toast(toSave.length > 1 ? `${toSave.length} eventos recorrentes salvos!` : 'Evento salvo com sucesso!');
+        const propNote = res.propagatedOrgs > 0 ? ` · Feed atualizado em ${res.propagatedOrgs} organização(ões) do Hub!` : '';
+        IBJP.toast((toSave.length > 1 ? `${toSave.length} eventos recorrentes salvos!` : 'Evento salvo com sucesso!') + propNote);
       } catch (err) { IBJP.toast(err.message, 'bad'); }
     };
   }
@@ -3001,7 +3007,10 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
       <div class="panel">
         <div class="panel-head">
           <h2><i class="bi bi-diagram-3"></i> Igrejas, Associações &amp; Ordens Cadastradas (${orgs.length})</h2>
-          <button class="btn pri sm" id="btnNewOrg"><i class="bi bi-plus-circle"></i> Nova Igreja / Associação</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn ok sm" id="btnPropagateHub" title="Atualiza imediatamente os feeds CBESP, CBB, ABREJUND, OPBB e Mural Regional em todas as organizações"><i class="bi bi-broadcast"></i> Sincronizar Todo o Hub</button>
+            <button class="btn pri sm" id="btnNewOrg"><i class="bi bi-plus-circle"></i> Nova Igreja / Associação</button>
+          </div>
         </div>
 
         <div class="tbl-wrap">
@@ -3075,6 +3084,22 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
 
   function bindOrgsEvents() {
     if ($('btnNewOrg')) $('btnNewOrg').onclick = openCreateOrgModal;
+    if ($('btnPropagateHub')) {
+      $('btnPropagateHub').onclick = async () => {
+        const btn = $('btnPropagateHub');
+        const orig = btn.innerHTML;
+        btn.disabled = true; btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Sincronizando Hub...';
+        try {
+          const res = await IBJP.apiPost('propagate_hub_feeds', { all: true });
+          applyAppData(res);
+          IBJP.toast(res.message || 'Feeds atualizados em todo o Hub!');
+        } catch (err) {
+          IBJP.toast(err.message, 'bad');
+        } finally {
+          if (btn && document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = orig; }
+        }
+      };
+    }
     document.querySelectorAll('[data-switch-org]').forEach(b => b.onclick = () => switchToOrg(b.dataset.switchOrg, { page: 'dashboard' }));
     document.querySelectorAll('[data-switch-org-users]').forEach(b => b.onclick = () => switchToOrg(b.dataset.switchOrgUsers, { page: 'config', cfgTab: 'usuarios' }));
     document.querySelectorAll('[data-copy-org]').forEach(b => b.onclick = () => {
