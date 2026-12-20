@@ -3307,8 +3307,24 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
     const pubUrl = IBJP.buildOrgUrl('', orgSlug);
     const telaoUrl = IBJP.buildOrgUrl('telao/', orgSlug);
     const cartazUrl = IBJP.buildOrgUrl('cartaz/', orgSlug);
+    const manualBase = IBJP.withOrg('../manual/', orgSlug);
+    const manualWith = g => manualBase + (manualBase.includes('?') ? '&' : '?') + 'guia=' + g;
 
     return `
+      <div class="panel" style="margin-bottom:14px;border-left:5px solid var(--brand);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin:0 0 4px;font-size:15px;color:var(--txt);text-transform:none;letter-spacing:0"><i class="bi bi-book-half" style="color:var(--brand)"></i> Manual Visual Passo a Passo (Telas Reais de PC e Celular · Imprimir / PDF)</h2>
+          <div style="font-size:12.2px;color:var(--txt2)">Abra o manual completo online ou escolha um guia específico por perfil para compartilhar no WhatsApp ou salvar em PDF A4:</div>
+        </div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap">
+          <a class="btn pri sm" href="${IBJP.escH(manualBase)}" target="_blank"><i class="bi bi-journal-richtext"></i> Manual Completo (PDF)</a>
+          <a class="btn sm" href="${IBJP.escH(manualWith('membresia'))}" target="_blank"><i class="bi bi-phone"></i> Membresia</a>
+          <a class="btn sm" href="${IBJP.escH(manualWith('lideres'))}" target="_blank"><i class="bi bi-person-badge"></i> Líderes</a>
+          <a class="btn sm" href="${IBJP.escH(manualWith('gestao'))}" target="_blank"><i class="bi bi-briefcase"></i> Pastores &amp; Secretaria</a>
+          ${isSuperAdmin() ? `<a class="btn sm" href="${IBJP.escH(manualWith('superadmin'))}" target="_blank"><i class="bi bi-building-gear"></i> Super-Admin</a>` : ''}
+        </div>
+      </div>
+
       <div class="help-hero">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;opacity:.85;margin-bottom:4px">
           <i class="bi bi-heart-fill"></i> Propósito da Ferramenta · Espírito Batista de Cooperação

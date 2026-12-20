@@ -575,7 +575,7 @@
   }
 
   function buildOrgUrl(subpath, slug) {
-    const rootPath = window.location.pathname.replace(/\/(admin|cartaz|telao)(\/.*)?$/, '/');
+    const rootPath = window.location.pathname.replace(/\/(admin|cartaz|telao|manual)(\/.*)?$/, '/');
     const cleanRoot = rootPath.endsWith('/') ? rootPath : rootPath + '/';
     const cleanSub = String(subpath || '').replace(/^\/+/, '');
     const full = `${window.location.origin}${cleanRoot}${cleanSub}`;

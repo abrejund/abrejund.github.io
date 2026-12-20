@@ -723,7 +723,8 @@
   <footer class="rodape">
     <div id="footChurch">Igreja Batista no Jardim Paulista (IBJP) · Acesso público da membresia (somente leitura)</div>
     <i id="footVerse"></i>
-    <div style="margin-top:8px">
+    <div style="margin-top:8px;display:flex;justify-content:center;gap:16px;flex-wrap:wrap">
+      <a id="linkManualPub" href="manual/?guia=membresia" target="_blank" style="color:var(--mut);text-decoration:none;font-size:10.5px;opacity:.85" title="Como usar e instalar o calendário no celular e PC"><i class="bi bi-book-half"></i> Manual de Uso</a>
       <a id="linkAdmin" href="admin/" style="color:var(--mut);text-decoration:none;font-size:10.5px;opacity:.75" title="Acesso restrito à liderança e secretaria"><i class="bi bi-lock-fill"></i> Área da Liderança</a>
     </div>
   </footer>
@@ -755,7 +756,7 @@
   </div>
 
   <script src="shared/config.js?v=2.0.4"></script>
-  <script src="shared/core.js?v=2.0.22"></script>
+  <script src="shared/core.js?v=2.0.26"></script>
   <script src="shared/planilha-mes.js?v=2.0.4"></script>
   <script>
   (function () {
@@ -765,8 +766,10 @@
     const CACHE_KEY = 'ibjp-public-cache-v2:' + ORG_SLUG;
     const linkAdminEl = document.getElementById('linkAdmin');
     const lockAdminEl = document.getElementById('btnAdminLock');
+    const linkManualEl = document.getElementById('linkManualPub');
     if (linkAdminEl) linkAdminEl.href = IBJP.withOrg('admin/', ORG_SLUG);
     if (lockAdminEl) lockAdminEl.href = IBJP.withOrg('admin/', ORG_SLUG);
+    if (linkManualEl) linkManualEl.href = IBJP.withOrg('manual/?guia=membresia', ORG_SLUG);
     const state = {
       data: null,
       lookup: null,

@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manual Passo a Passo — Hub Calendário Regional</title>
+  <meta name="theme-color" content="#005A9C">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="../shared/styles.css?v=2.0.4">
+  <style>
+    :root {
+      --man-max: 1020px;
+    }
+    body {
+      background: #F4F6FA;
+      color: #182230;
+      font-family: 'Poppins', system-ui, -apple-system, sans-serif;
+      margin: 0;
+    }
+
+    /* ── BARRA SUPERIOR FIXA (OCULTA NA IMPRESSÃO) ── */
+    .man-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      background: rgba(255, 255, 255, .95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid #E2E8F0;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, .06);
+    }
+    .man-toolbar-in {
+      max-width: var(--man-max);
+      margin: 0 auto;
+      padding: 10px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .man-tb-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .man-brand-mini {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 14px;
+      color: var(--brand);
+    }
+    .man-brand-mini .dot-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--brand);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+    }
+    .man-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .man-tab {
+      border: 1.5px solid #CBD5E1;
+      background: #fff;
+      color: #334155;
+      border-radius: 999px;
+      padding: 6px 13px;
+      font: 600 12px 'Poppins', sans-serif;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all .15s;
+    }
+    .man-tab:hover { border-color: var(--brand); color: var(--brand); }
+    .man-tab.on {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+      box-shadow: 0 3px 10px color-mix(in srgb, var(--brand) 30%, transparent);
+    }
+    .man-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+
+    /* ── FOLHA PRINCIPAL DO MANUAL ── */
+    .man-wrap {
+      max-width: var(--man-max);
+      margin: 20px auto 54px;
+      padding: 0 18px;
+    }
+
+    /* Capa / Hero */
+    .man-cover {
+      background:
+        radial-gradient(640px 240px at 95% 0%, color-mix(in srgb, var(--brand-accent) 45%, transparent), transparent 65%),
+        linear-gradient(135deg, var(--brand-dark) 0%, var(--brand) 100%);
+      color: #fff;
+      border-radius: 20px;
+      padding: 28px 30px;
+      margin-bottom: 22px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, .16);
+    }
+    .man-cover .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, .16);
+      border: 1px solid rgba(255, 255, 255, .28);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .man-cover h1 {
+      margin: 0 0 8px;
+      font-size: 25px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #fff;
+    }
+    .man-cover p {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.6;
+      opacity: .94;
+      max-width: 780px;
+    }
+    .man-cover-links {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+    .man-cover-link {
+      background: rgba(255, 255, 255, .13);
+      border: 1px solid rgba(255, 255, 255, .22);
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-size: 11.8px;
+    }
+    .man-cover-link b { display: block; font-size: 12.2px; margin-bottom: 2px; color: #fff; }
+    .man-cover-link code {
+      color: #FEF08A;
+      font-size: 11px;
+      word-break: break-all;
+      background: none;
+      padding: 0;
+    }
+
+    /* Índice Rápido */
+    .man-toc {
+      background: #fff;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, .04);
+    }
+    .man-toc h2 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: #64748B;
+    }
+    .man-toc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+      gap: 10px;
+    }
+    .toc-card {
+      border: 1.5px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 11px 13px;
+      text-decoration: none;
+      color: #182230;
+      background: #F8FAFC;
+      display: block;
+      transition: all .15s;
+    }
+    .toc-card:hover { border-color: var(--brand); background: #fff; transform: translateY(-1px); }
+    .toc-card .num {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: var(--brand);
+      margin-bottom: 3px;
+    }
+    .toc-card b { display: block; font-size: 13.5px; margin-bottom: 2px; }
+    .toc-card span { display: block; font-size: 11.5px; color: #475467; line-height: 1.45; }
+
+    /* Capítulos */
+    .man-chapter {
+      margin-bottom: 28px;
+    }
+    .man-chapter.hidden-sec { display: none !important; }
+    .chap-header {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      background: #fff;
+      border: 1px solid #E2E8F0;
+      border-left: 6px solid var(--brand);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, .04);
+    }
+    .chap-num {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--brand);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: 800;
+      flex: none;
+    }
+    .chap-header h2 { margin: 0; font-size: 18px; font-weight: 800; color: #0F172A; line-height: 1.2; }
+    .chap-header p { margin: 3px 0 0; font-size: 12.5px; color: #475467; }
+
+    /* Cartões de Passo */
+    .step-card {
+      background: #fff;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, .04);
+    }
+    .step-card h3 {
+      margin: 0 0 8px;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #0F172A;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .step-card h3 .badge-step {
+      background: color-mix(in srgb, var(--brand) 12%, #fff);
+      color: var(--brand);
+      border: 1px solid color-mix(in srgb, var(--brand) 28%, transparent);
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .step-card p {
+      margin: 0 0 10px;
+      font-size: 13px;
+      line-height: 1.62;
+      color: #334155;
+    }
+    .step-list {
+      margin: 0 0 12px;
+      padding-left: 20px;
+      font-size: 12.8px;
+      line-height: 1.65;
+      color: #334155;
+    }
+    .step-list li { margin-bottom: 5px; }
+    .step-list strong { color: #0F172A; }
+
+    /* Caixas de Dica / Atenção */
+    .tip-box {
+      border-radius: 11px;
+      padding: 10px 13px;
+      font-size: 12.3px;
+      line-height: 1.55;
+      margin: 10px 0 12px;
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+    }
+    .tip-box i { font-size: 16px; flex: none; margin-top: 1px; }
+    .tip-box.ok { background: #ECFDF3; border: 1px solid #ABEFC6; color: #065F46; }
+    .tip-box.warn { background: #FFFBEB; border: 1px solid #FDE68A; color: #78350F; }
+    .tip-box.info { background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E3A8A; }
+
+    /* Figuras & Prints Nítidos (ZERO quadriculado!) */
+    .fig-box {
+      margin: 12px 0 4px;
+      text-align: center;
+      break-inside: avoid;
+    }
+    .fig-frame {
+      display: inline-block;
+      max-width: 100%;
+      background: #0F172A;
+      border: 1px solid #CBD5E1;
+      border-radius: 13px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, .12);
+      cursor: zoom-in;
+    }
+    .fig-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #fff;
+      image-rendering: -webkit-optimize-contrast;
+    }
+    .fig-cap {
+      margin-top: 7px;
+      font-size: 11.5px;
+      color: #64748B;
+      font-weight: 500;
+    }
+    .fig-cap b { color: #334155; }
+
+    /* Par de telas de celular lado a lado */
+    .phone-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 290px));
+      justify-content: center;
+      gap: 22px;
+      margin: 14px 0 6px;
+    }
+    .phone-wrap { text-align: center; }
+    .phone-bezel {
+      background: #0F172A;
+      border-radius: 26px;
+      padding: 10px 8px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, .22);
+      border: 2px solid #334155;
+      cursor: zoom-in;
+    }
+    .phone-bezel img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 18px;
+      background: #fff;
+      image-rendering: -webkit-optimize-contrast;
+    }
+
+    /* Tabela resumo de semáforo / perfis */
+    .mini-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.2px;
+      margin: 8px 0 12px;
+    }
+    .mini-tbl th {
+      background: #F1F5F9;
+      color: #334155;
+      text-align: left;
+      padding: 8px 10px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      border-bottom: 2px solid #CBD5E1;
+    }
+    .mini-tbl td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #E2E8F0;
+      vertical-align: top;
+      line-height: 1.5;
+    }
+
+    /* Lightbox de zoom */
+    .zoom-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(15, 23, 42, .88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      cursor: zoom-out;
+    }
+    .zoom-overlay.on { display: flex; }
+    .zoom-overlay img {
+      max-width: 96vw;
+      max-height: 92vh;
+      border-radius: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+      background: #fff;
+    }
+
+    .man-footer {
+      text-align: center;
+      font-size: 11.5px;
+      color: #64748B;
+      padding: 18px 10px 8px;
+      border-top: 1px solid #E2E8F0;
+      margin-top: 24px;
+    }
+
+    @media (max-width: 720px) {
+      .man-cover { padding: 20px 18px; }
+      .man-cover h1 { font-size: 20px; }
+      .phone-pair { grid-template-columns: minmax(0, 290px); }
+      .step-card { padding: 14px 14px; }
+    }
+
+    /* ── IMPRESSÃO / SALVAR PDF A4 LIMPO E VETORIAL ── */
+    @page {
+      size: A4 portrait;
+      margin: 10mm 11mm 12mm 11mm;
+    }
+    @media print {
+      body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .man-toolbar, .zoom-overlay, .no-print { display: none !important; }
+      .man-wrap { max-width: none; margin: 0; padding: 0; }
+      .man-cover { border-radius: 12px; padding: 13px 17px; margin-bottom: 10px; box-shadow: none; break-inside: avoid; }
+      .man-cover .kicker { margin-bottom: 5px; font-size: 10px; padding: 2px 9px; }
+      .man-cover h1 { font-size: 18px; margin-bottom: 4px; }
+      .man-cover p { font-size: 11.2px; line-height: 1.45; }
+      .man-cover-links { margin-top: 9px; gap: 8px; }
+      .man-cover-link { padding: 7px 10px; font-size: 10.5px; border-radius: 9px; }
+      .man-cover-link b { font-size: 11px; margin-bottom: 1px; }
+      .man-cover-link code { font-size: 10px; }
+      .man-toc { box-shadow: none; padding: 11px 14px; margin-bottom: 10px; break-inside: avoid; }
+      .man-toc h2 { margin-bottom: 7px; font-size: 11.5px; }
+      .toc-card { padding: 8px 10px; }
+      .toc-card b { font-size: 12px; }
+      .toc-card span { font-size: 10.5px; }
+      .man-chapter { margin-bottom: 12px; }
+      .chap-header { box-shadow: none; padding: 9px 13px; margin-bottom: 9px; break-after: avoid; break-inside: avoid; }
+      .chap-num { width: 32px; height: 32px; font-size: 15px; border-radius: 9px; }
+      .chap-header h2 { font-size: 14.5px; }
+      .chap-header p { font-size: 11px; margin-top: 1px; }
+      .step-card { box-shadow: none; border-color: #CBD5E1; padding: 11px 14px; margin-bottom: 10px; break-inside: auto; }
+      .step-card h3 { font-size: 13.2px; margin-bottom: 5px; break-after: avoid; }
+      .step-card p { font-size: 11.4px; line-height: 1.5; margin-bottom: 6px; }
+      .step-list { font-size: 11.2px; line-height: 1.5; margin-bottom: 7px; }
+      .step-list li { margin-bottom: 3px; }
+      .tip-box { padding: 7px 10px; font-size: 11px; margin: 7px 0 8px; break-inside: avoid; }
+      .mini-tbl { font-size: 10.8px; margin: 6px 0 8px; break-inside: avoid; }
+      .mini-tbl th, .mini-tbl td { padding: 5px 8px; }
+      .fig-box { margin: 7px 0 3px; break-inside: avoid; }
+      .fig-frame { box-shadow: none; border: 1px solid #94A3B8; border-radius: 9px; }
+      .fig-frame img { max-height: 104mm; width: auto; max-width: 100%; margin: 0 auto; }
+      .fig-cap { margin-top: 4px; font-size: 10.2px; }
+      .phone-pair { grid-template-columns: repeat(2, 54mm); gap: 9mm; margin: 8px 0 3px; break-inside: avoid; }
+      .phone-bezel { box-shadow: none; padding: 5px 4px; border-radius: 15px; }
+      .phone-bezel img { border-radius: 11px; }
+      .man-footer { margin-top: 8px; padding: 8px 6px 0; font-size: 10px; break-inside: avoid; }
+      .man-chapter.page-break { page-break-before: always; break-before: page; }
+    }
+  </style>
+</head>
+<body>
+  <!-- BARRA SUPERIOR INTERATIVA (SOMENTE TELA) -->
+  <header class="man-toolbar no-print">
+    <div class="man-toolbar-in">
+      <div class="man-tb-row">
+        <div class="man-brand-mini">
+          <span class="dot-logo"><i class="bi bi-book-half"></i></span>
+          <span id="manTopTitle">Manual Visual Passo a Passo — Hub Calendário Regional</span>
+        </div>
+        <div class="man-actions">
+          <a id="btnBackApp" class="btn sm" href="../"><i class="bi bi-phone"></i> App Público</a>
+          <a id="btnBackAdmin" class="btn sm" href="../admin/"><i class="bi bi-lock"></i> Painel Admin</a>
+          <button type="button" class="btn sm" id="btnCopyManLink"><i class="bi bi-clipboard"></i> Copiar Link deste Guia</button>
+          <button type="button" class="btn pri sm" id="btnPrintPdf"><i class="bi bi-printer"></i> Imprimir / Salvar PDF</button>
+        </div>
+      </div>
+      <div class="man-tb-row">
+        <div class="man-tabs" role="tablist" aria-label="Filtrar manual por perfil">
+          <button type="button" class="man-tab on" data-guia="todos"><i class="bi bi-collection"></i> Manual Completo</button>
+          <button type="button" class="man-tab" data-guia="membresia"><i class="bi bi-phone"></i> 1. Membresia (Celular &amp; PC)</button>
+          <button type="button" class="man-tab" data-guia="lideres"><i class="bi bi-person-badge"></i> 2. Líderes</button>
+          <button type="button" class="man-tab" data-guia="gestao"><i class="bi bi-briefcase"></i> 3. Pastores, Secretárias &amp; Admin</button>
+          <button type="button" class="man-tab" data-guia="superadmin"><i class="bi bi-building-gear"></i> 4. Super-Admin (Hub)</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="man-wrap">
+    <!-- CAPA DO MANUAL -->
+    <section class="man-cover">
+      <div class="kicker"><i class="bi bi-heart-fill"></i> Guia Oficial com Telas Reais · PC &amp; Celular</div>
+      <h1 id="coverTitle">Manual Passo a Passo — Hub Calendário Regional</h1>
+      <p id="coverDesc">
+        Tudo o que <strong>membros, líderes de departamento, pastores, secretárias(os), administradores e Super-Admins</strong> precisam para usar a agenda unificada (<strong>ABREJUND · OPBB · CBESP / CBB · Igrejas Locais</strong>) sem conflito de datas, sem duplicidades e com custo zero.
+      </p>
+      <div class="man-cover-links">
+        <div class="man-cover-link">
+          <b><i class="bi bi-diagram-3"></i> Hub Regional (ABREJUND)</b>
+          <code>https://abrejund.github.io/</code>
+        </div>
+        <div class="man-cover-link">
+          <b><i class="bi bi-building"></i> Exemplo de Igreja Local (IBJP)</b>
+          <code id="coverOrgPub">https://abrejund.github.io/?org=ibjp</code>
+        </div>
+        <div class="man-cover-link">
+          <b><i class="bi bi-lock-fill"></i> Painel da Liderança (Admin)</b>
+          <code id="coverOrgAdm">https://abrejund.github.io/admin/?org=ibjp</code>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÍNDICE RÁPIDO (EXIBIDO NO MODO COMPLETO) -->
+    <section class="man-toc" id="manToc">
+      <h2><i class="bi bi-list-ul"></i> Navegação Rápida por Perfil</h2>
+      <div class="man-toc-grid">
+        <a class="toc-card" href="#cap-membresia">
+          <span class="num">Capítulo 1</span>
+          <b>Membresia (Celular &amp; PC)</b>
+          <span>Link público, instalar como App sem loja, escolher camadas, limpar filtros e salvar evento no celular.</span>
+        </a>
+        <a class="toc-card" href="#cap-lideres">
+          <span class="num">Capítulo 2</span>
+          <b>Acesso, Login &amp; Líderes</b>
+          <span>1º acesso, troca de senha, recuperação por e-mail (OTP) e pré-agendamento com semáforo.</span>
+        </a>
+        <a class="toc-card" href="#cap-gestao">
+          <span class="num">Capítulo 3</span>
+          <b>Pastores, Secretárias &amp; Admin</b>
+          <span>Aprovações, Planilha 1–31, Importar Word (.docx)/PDF com IA, Duplicidades, Telão 16:9 e Cartaz A4.</span>
+        </a>
+        <a class="toc-card" href="#cap-superadmin">
+          <span class="num">Capítulo 4</span>
+          <b>Super-Admin do Hub</b>
+          <span>Trocar espaço em 1 clique, criar novas igrejas, distribuir datas CBESP/CBB e sincronizar todo o Hub.</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- CAPÍTULO 1 — MEMBRESIA (CELULAR & PC)                              -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="man-chapter" id="cap-membresia" data-section="membresia">
+      <div class="chap-header">
+        <div class="chap-num">1</div>
+        <div>
+          <h2>Guia da Membresia — App Público no Celular e no Computador</h2>
+          <p>Acesso aberto (sem login nem senha) para acompanhar toda a programação da igreja e da região.</p>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 1.1</span> Abrir o link público e instalar como Aplicativo no Celular</h3>
+        <p>Cada igreja possui seu link direto (por exemplo: <strong><code>https://abrejund.github.io/?org=ibjp</code></strong>). Ao abrir no celular, a tela inicial mostra imediatamente o resumo de <strong>Hoje</strong>, <strong>Próximos 7 dias</strong> e <strong>Próximos 30 dias</strong>.</p>
+        <ol class="step-list">
+          <li><strong>No Android (Chrome):</strong> toque no banner <strong>"Instalar Agenda"</strong> na parte inferior da tela (ou nos três pontinhos <code>⋮</code> → <em>Adicionar à tela inicial</em>).</li>
+          <li><strong>No iPhone (Safari):</strong> toque no botão <strong>Compartilhar</strong> (quadrado com seta para cima) → <strong>Adicionar à Tela de Início</strong>.</li>
+          <li><strong>Funciona até offline:</strong> depois de aberto uma vez, o app guarda os eventos no aparelho e pode ser consultado mesmo sem internet.</li>
+          <li><strong>Salvar evento na agenda do celular:</strong> toque em qualquer evento para ver endereço, horário e descrição — depois toque em <strong>"Salvar na minha agenda (.ics)"</strong> ou <strong>"Compartilhar no WhatsApp"</strong>.</li>
+        </ol>
+        <div class="phone-pair">
+          <div class="phone-wrap">
+            <div class="phone-bezel"><img src="img/01_pub_mobile_hoje.png" alt="App Público no Celular — Visão Hoje" loading="lazy"></div>
+            <div class="fig-cap"><b>Figura 1.1</b> — App Público no celular (aba <em>Hoje</em>)</div>
+          </div>
+          <div class="phone-wrap">
+            <div class="phone-bezel"><img src="img/02_pub_mobile_evento.png" alt="Detalhes do Evento no Celular" loading="lazy"></div>
+            <div class="fig-cap"><b>Figura 1.2</b> — Detalhes do evento, botão <em>.ics</em> e <em>WhatsApp</em></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 1.2</span> Escolher camadas, filtros e visões (Mês, Planilha 1–31, Lista e Ano)</h3>
+        <p>Na barra superior existem <strong>5 formas de visualizar a mesma agenda</strong>: <strong>Hoje</strong>, <strong>Mês</strong>, <strong>Planilha</strong> (grade de dias 1 a 31), <strong>Lista</strong> e <strong>Ano</strong>.</p>
+        <ul class="step-list">
+          <li><strong>Chips de Camada (Instituição):</strong> toque em <strong>Todos</strong>, <strong>IBJP</strong> (sua igreja), <strong>ABREJUND</strong>, <strong>OPBB</strong>, <strong>CBESP</strong>, <strong>CBB</strong> ou <strong>Coirmãs</strong> para ver tudo junto ou isolar apenas uma instituição.</li>
+          <li><strong>Filtros de Busca, Ministério e Espaço:</strong> digite qualquer palavra sem precisar de acento (ex.: <em>ceia</em>, <em>teens</em>, <em>sumare</em>) ou selecione um departamento específico.</li>
+          <li><strong>Eventos listrados vs. cheios:</strong> cartão <em>cheio</em> = <strong>Confirmado</strong>; cartão <em>listrado</em> = <strong>Pré-agendado</strong> (aguardando confirmação final).</li>
+        </ul>
+        <div class="tip-box warn">
+          <i class="bi bi-funnel-fill"></i>
+          <div><strong>Atenção aos filtros ativos:</strong> sempre que algum filtro de ministério, espaço ou camada estiver ligado, um <strong>banner amarelo</strong> aparece no topo da agenda mostrando quantos eventos estão visíveis, com o botão <strong>"Mostrar todos os eventos"</strong> para limpar em 1 clique.</div>
+        </div>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/03_pub_pc_mes.png" alt="Visão Mês no Computador" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 1.3</b> — Visão <em>Mês</em> no PC com cores por departamento e chips das camadas cooperativas</div>
+        </div>
+        <div class="fig-box" style="margin-top:14px">
+          <div class="fig-frame"><img src="img/04_pub_pc_planilha.png" alt="Visão Planilha 1 a 31 no Computador" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 1.4</b> — Visão <em>Planilha 1–31</em>: enxerga todos os ministérios lado a lado e destaca remontes de datas</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 1.3</span> Trocar de Igreja ou consultar a agenda da ABREJUND / CBESP</h3>
+        <p>Clique no botão <strong><i class="bi bi-building"></i> Igrejas &amp; Agendas</strong> no topo da tela para abrir o diretório do Hub e alternar entre a agenda regional da <strong>ABREJUND</strong>, da sua igreja local (ex.: <strong>IBJP</strong>), da <strong>OPBB</strong> ou da <strong>CBESP</strong>.</p>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/05_pub_pc_hub_igrejas.png" alt="Diretório Igrejas e Agendas da Região" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 1.5</b> — Diretório público do Hub para abrir ou instalar a agenda de cada igreja/associação</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- CAPÍTULO 2 — ACESSO, LOGIN & LÍDERES DE DEPARTAMENTO               -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="man-chapter page-break" id="cap-lideres" data-section="lideres">
+      <div class="chap-header">
+        <div class="chap-num">2</div>
+        <div>
+          <h2>Guia de Acesso, Login &amp; Líderes de Departamento</h2>
+          <p>Como entrar no Painel Administrativo, proteger sua senha e pré-agendar eventos do seu ministério.</p>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 2.1</span> Entrar no Painel, 1º Acesso e Recuperação de Senha</h3>
+        <ol class="step-list">
+          <li><strong>Como abrir o Login:</strong> acesse o link <code>/admin/</code> da sua igreja (ex.: <code>abrejund.github.io/admin/?org=ibjp</code>) ou clique no ícone do <strong>cadeado 🔒</strong> no canto superior direito (ou rodapé) do App Público.</li>
+          <li><strong>1º Acesso (Troca obrigatória):</strong> digite o <em>Usuário</em> e a <em>Senha Temporária</em> recebidos no convite. O sistema pedirá imediatamente que você crie sua <strong>senha pessoal</strong> (mín. 6 caracteres, gravada com criptografia irreversível) e informe seu <strong>e-mail de recuperação</strong>.</li>
+          <li><strong>Botão "Conta" (rodapé do menu lateral):</strong> a qualquer momento você pode clicar em <strong>Conta</strong> para atualizar seu e-mail ou alterar sua senha.</li>
+          <li><strong>Esqueci minha senha:</strong> na tela de login, clique em <em>"Esqueci minha senha"</em> → informe seu usuário ou e-mail → digite o <strong>código de 6 dígitos</strong> recebido no e-mail (confira também <em>Spam / Promoções</em>) e escolha uma nova senha.</li>
+        </ol>
+        <div class="tip-box info">
+          <i class="bi bi-shield-lock"></i>
+          <div><strong>Segurança em PC compartilhado:</strong> só marque <em>"Manter conectado neste aparelho"</em> no seu celular ou computador pessoal. Ao encerrar em computadores da igreja, clique sempre em <strong>Sair</strong>.</div>
+        </div>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/06_admin_login.png" alt="Tela de Login do Painel Administrativo" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 2.1</b> — Tela de Login da liderança com opção <em>Esqueci minha senha</em> (código OTP de 6 dígitos)</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 2.2</span> Pré-agendar um evento e usar o Semáforo de Conflitos</h3>
+        <p>O perfil <strong>Líder de Departamento</strong> vê um menu lateral limpo e direto (apenas o que realmente usa). Para solicitar uma data:</p>
+        <ol class="step-list">
+          <li>Clique em <strong>+ Novo Evento</strong> no canto superior direito (ou clique diretamente no dia desejado no calendário).</li>
+          <li>Preencha <strong>Título</strong>, <strong>Data Início/Fim</strong>, <strong>Horário</strong> (ou marque <em>Dia inteiro</em>), selecione seu <strong>Ministério</strong> e o <strong>Espaço Físico</strong> (Templo, Salão Social, Sala de Jovens, etc.).</li>
+          <li>Observe a faixa colorida no topo do formulário — o sistema verifica automaticamente toda a agenda em tempo real antes de salvar:</li>
+        </ol>
+        <table class="mini-tbl">
+          <thead><tr><th style="width:155px">Semáforo</th><th>O que significa</th></tr></thead>
+          <tbody>
+            <tr><td><strong>🟢 Livre</strong></td><td>Espaço e horário disponíveis, sem choque com eventos da igreja nem da região.</td></tr>
+            <tr><td><strong>🟡 Atenção</strong></td><td>Existe evento cooperativo importante na mesma data (ABREJUND/CBESP/OPBB), sobrecarga de equipe (Mídia/Louvor) ou evento parecido já cadastrado.</td></tr>
+            <tr><td><strong>🔴 Conflito</strong></td><td>Outro evento já reservou o <strong>mesmo espaço físico exclusivo</strong> no mesmo dia e horário. Escolha outro espaço ou outra data!</td></tr>
+          </tbody>
+        </table>
+        <p>Ao clicar em <strong>Enviar Pré-agendamento</strong>, o evento entra como <em>listrado (Pré-agendado)</em> aguardando a aprovação do Pastor ou Secretaria.</p>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/07_lider_preagendamento.png" alt="Painel do Líder com modal de Pré-agendamento e Semáforo" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 2.2</b> — Menu enxuto do <em>Líder de Departamento</em> e checagem automática de conflitos em tempo real</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- CAPÍTULO 3 — PASTORES, SECRETÁRIAS & ADMIN DA IGREJA               -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="man-chapter page-break" id="cap-gestao" data-section="gestao">
+      <div class="chap-header">
+        <div class="chap-num">3</div>
+        <div>
+          <h2>Guia para Pastores, Secretárias(os) &amp; Admin da Igreja</h2>
+          <p>Gestão completa do calendário, aprovações, importação com IA, telão 16:9, cartaz A4 e usuários.</p>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 3.1</span> Painel Inicial: aprovar datas e resolver conflitos em 1 clique</h3>
+        <p>Ao entrar, o <strong>Painel Inicial</strong> reúne os indicadores da igreja: total de eventos ativos, pré-agendamentos aguardando aprovação, conflitos vermelhos, alertas amarelos e resumo por camada cooperativa.</p>
+        <ul class="step-list">
+          <li><strong>Aprovar pré-agendamentos:</strong> na caixa esquerda, clique em <strong><i class="bi bi-check2"></i> Aprovar</strong> para confirmar imediatamente o pedido de um líder (ou em <strong>Editar</strong> para ajustar horário/espaço).</li>
+          <li><strong>Resolver conflitos:</strong> na caixa direita, clique em <strong>Resolver</strong> ao lado de qualquer alerta vermelho/amarelo para abrir o evento e remanejar.</li>
+          <li><strong>Alerta de Duplicidades:</strong> se algum arquivo for reimportado acidentalmente, um alerta vermelho no topo oferece o botão <strong>Revisar &amp; Limpar Duplicidades</strong>.</li>
+        </ul>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/08_admin_dashboard.png" alt="Painel Inicial do Administrador" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 3.1</b> — <em>Painel Inicial</em>: visão panorâmica de aprovações, conflitos e camadas cooperativas</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 3.2</span> Calendário, Planilha 1–31, Arrastar-e-Soltar e Exportações</h3>
+        <p>No menu <strong>Calendário</strong>, você pode alternar entre <em>Hoje/30d</em>, <em>Mês</em>, <em>Planilha 1–31</em>, <em>Lista</em> e <em>Ano</em>:</p>
+        <ul class="step-list">
+          <li><strong>Mover evento arrastando e soltando:</strong> na visão <em>Mês</em> ou <em>Planilha 1–31</em>, basta <strong>arrastar um evento para outro dia</strong> (ou para outra linha de espaço/ministério) — se soltar errado, clique em <strong>Desfazer</strong> no aviso que aparece no canto da tela!</li>
+          <li><strong>Recorrência automática:</strong> ao criar cultos ou reuniões mensais/semanais, escolha <em>Recorrência</em> (ex.: "1º Domingo Ceia" × 12 meses) para gerar o ano inteiro de uma vez.</li>
+          <li><strong>Compartilhar no Mural Regional:</strong> ao editar um evento aberto às coirmãs (como <em>Aniversário da Igreja</em> ou conferências), marque <strong>"Compartilhar no Mural Regional"</strong> para divulgar automaticamente na ABREJUND.</li>
+          <li><strong>Exportações prontas:</strong> clique em <strong>Excel (.xlsx)</strong>, <strong>PDF A4 Paisagem</strong> (para reuniões/mural) ou <strong>PDF Celular</strong> (formato vertical ideal para WhatsApp).</li>
+          <li><strong>Botão "Duplicidades / Lotes":</strong> abre o gerenciador com 2 abas — <em>Duplicidades</em> (mantém o Confirmado/Feed oficial e marca só as cópias) e <em>Pré-agendados / Lotes IA</em> (apaga um lote errado em 1 clique).</li>
+        </ul>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/09_admin_calendario_planilha.png" alt="Calendário Planilha 1-31 no Admin" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 3.2</b> — <em>Planilha 1–31</em> no Painel Admin com drag-and-drop, Duplicidades e exportações Excel/PDF</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 3.3</span> Importar com IA: Word (.docx), PDF, Foto de Cartaz ou WhatsApp</h3>
+        <p>Economize horas de digitação usando o menu <strong>Importar com IA</strong>:</p>
+        <ol class="step-list">
+          <li><strong>Envie o arquivo ou cole o texto:</strong> clique na área pontilhada para escolher um documento <strong>Word (.docx)</strong>, <strong>PDF</strong>, <strong>foto de cartaz (PNG/JPG)</strong>, CSV/TXT — ou cole a lista de datas direto do WhatsApp no quadro ao lado.</li>
+          <li><strong>Escolha Origem/Camada Padrão e Ano</strong> e clique em <strong>Analisar e Extrair Eventos</strong>.</li>
+          <li><strong>Revise na prévia:</strong> ajuste <strong>Data Início</strong>, <strong>Data Fim</strong>, horário, título, ministério, espaço ou status antes de gravar.</li>
+          <li><strong>Proteção Anti-Remonte automática:</strong> eventos que já existem no calendário aparecem com o selo <strong>Já existe</strong> e vêm <strong>desmarcados automaticamente</strong> para não duplicar sua agenda.</li>
+          <li>Clique no botão principal <strong>Salvar e Importar</strong> para gravar os eventos selecionados na planilha.</li>
+        </ol>
+        <div class="tip-box ok">
+          <i class="bi bi-file-earmark-word"></i>
+          <div><strong>Dica para arquivos Word antigos (<code>.doc</code>):</strong> se o arquivo terminar em <code>.doc</code> (Word 97–2003), abra no Word e salve como <strong><code>.docx</code></strong> ou <strong>PDF</strong> (ou copie e cole o texto no quadro da direita).</div>
+        </div>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/10_admin_importar_ia.png" alt="Importação Inteligente com IA e Prévia de Revisão" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 3.3</b> — <em>Importar com IA</em>: leitura de Word/PDF/texto com <em>Data Início/Fim</em> e semáforo anti-remonte</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 3.4</span> Divulgação em 1 Clique: WhatsApp, Telão 16:9 e Cartaz A4 QR Code</h3>
+        <p>Cadastrou uma vez no calendário, a divulgação sai pronta em todos os canais:</p>
+        <ul class="step-list">
+          <li><strong>WhatsApp da Semana:</strong> clique no botão verde <strong>Semana</strong> (topo) ou acesse <em>Avisos &amp; Envios → WhatsApp 1-Clique</em>. A mensagem já sai formatada com emojis e quebras de linha preservadas (e copiada no <code>Ctrl+V</code>).</li>
+          <li><strong>Telão / Projetor (16:9 Full HD):</strong> em <em>Avisos &amp; Envios → Telão / Projetor</em>, escolha o estilo (Vinho, Noite ou Claro), adicione um aviso de última hora opcional e baixe o <strong>PNG 1920×1080</strong> (pronto para Holyrics, EasyWorship, PowerPoint ou OBS) ou abra o <strong>Modo Telão</strong> ao vivo.</li>
+          <li><strong>Cartaz A4 com QR Code:</strong> no menu lateral, clique em <strong>Cartaz A4 QR Code</strong> e imprima para o mural da igreja — quem apontar a câmera do celular já abre direto a agenda da igreja!</li>
+        </ul>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/11_admin_avisos_telao.png" alt="Gerador de Slides Telão 16:9 Full HD" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 3.4</b> — Gerador de slides <em>Telão 16:9 Full HD</em> pronto para projetor, Holyrics ou EasyWorship</div>
+        </div>
+        <div class="fig-box" style="margin-top:14px">
+          <div class="fig-frame"><img src="img/13_cartaz_a4_qrcode.png" alt="Cartaz A4 com QR Code para mural" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 3.5</b> — <em>Cartaz A4 com QR Code</em> gerado automaticamente com a identidade visual da igreja</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 3.5</span> Configurações: Identidade Visual, Espaços, Feeds e Usuários &amp; Perfis</h3>
+        <p>Em <strong>Configurações</strong> (exclusivo do Administrador), você personaliza toda a igreja sem depender de programador:</p>
+        <ul class="step-list">
+          <li><strong>Identidade &amp; Cores:</strong> nome, endereço, horários dos cultos regulares, versículo, temas mensais, logo e paleta de cores (reflete na hora no App, Telão e Cartaz).</li>
+          <li><strong>Ministérios e Espaços Físicos:</strong> cadastre departamentos e marque quais espaços são <em>Exclusivos</em> (para ativar o bloqueio de conflito vermelho).</li>
+          <li><strong>Agendas Externas (Feeds):</strong> conecte feeds cooperativos (<code>hub://abrejund</code>, <code>hub://opbb</code>, <code>hub://cbesp-destaques</code>, <code>hub://cbesp-cbb</code> ou links <code>.ics</code>) e clique em <strong>Sincronizar Feeds Agora</strong>.</li>
+          <li><strong>Usuários &amp; Perfis:</strong> personalize exatamente quais menus cada perfil enxerga (<em>Secretaria</em>, <em>Pastor</em>, <em>Líder</em>, <em>Mídia</em>) e clique em <strong>+ Novo Usuário</strong> (ou <strong>Enviar / Resetar</strong>) para gerar a senha temporária com <strong>convite pronto para enviar no WhatsApp</strong>.</li>
+        </ul>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/12_admin_config_usuarios.png" alt="Configurações de Perfis e Usuários" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 3.6</b> — <em>Configurações → Usuários &amp; Perfis</em>: matriz de permissões dinâmicas e convite pronto</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <!-- CAPÍTULO 4 — SUPER-ADMIN DO HUB (ABREJUND / CBESP)                 -->
+    <!-- ══════════════════════════════════════════════════════════════════ -->
+    <section class="man-chapter page-break" id="cap-superadmin" data-section="superadmin">
+      <div class="chap-header">
+        <div class="chap-num">4</div>
+        <div>
+          <h2>Guia do Super-Admin — Gestão do Hub Regional (ABREJUND / CBESP)</h2>
+          <p>Administração multi-igrejas com planilhas isoladas, feeds em cascata e propagação automática.</p>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 4.1</span> Trocar de Espaço em 1 Clique e Cadastrar Novas Igrejas</h3>
+        <p>O <strong>Super-Admin</strong> opera todo o Hub a partir de uma única conta mestre, mantendo cada igreja 100% isolada e autônoma:</p>
+        <ol class="step-list">
+          <li><strong>Seletor "Trocar Espaço (Hub)" (menu lateral):</strong> alterne instantaneamente entre <strong>ABREJUND</strong>, <strong>IBJP</strong>, <strong>OPBB</strong>, <strong>CBESP</strong> e novas igrejas sem precisar fazer novo login.</li>
+          <li><strong>Menu Organizações (Hub) → + Nova Igreja / Associação:</strong> informe nome, sigla, código URL (<code>?org=...</code>), cor e dados do 1º administrador. Em segundos o sistema <strong>cria a Planilha Google isolada no Drive</strong>, conecta os feeds oficiais da ABREJUND/OPBB/CBESP/CBB e gera a <strong>mensagem pronta de convite no WhatsApp</strong> com os 4 links (App, Admin, Telão e Cartaz).</li>
+          <li><strong>Economia de cota gratuita Gmail (100 e-mails/dia):</strong> novas igrejas nascem com <em>E-mails Auto = Pausado</em> (a recuperação de senha por código OTP continua sempre ativa).</li>
+          <li><strong>Chave Gemini IA centralizada:</strong> em <em>Configurações → IA, Telegram &amp; GAS</em>, somente o Super-Admin configura a chave gratuita do Gemini e o modo <em>Automático</em> — ela atende todas as igrejas do Hub automaticamente.</li>
+        </ol>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/14_superadmin_orgs.png" alt="Tela Organizações do Hub no Super-Admin" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 4.1</b> — <em>Organizações (Hub)</em>: gestão de todas as igrejas, troca 1-clique e botão <em>Sincronizar Todo o Hub</em></div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 4.2</span> Cascata Cooperativa ("do maior para o menor"): atualizar CBESP / CBB / ABREJUND</h3>
+        <p>Para que datas e marcos importantes citados nos cultos cheguem a todas as igrejas sem ninguém precisar redigitar:</p>
+        <ol class="step-list">
+          <li><strong>Cadastre sempre na fonte oficial:</strong> eventos regionais na <strong>ABREJUND</strong>, reuniões pastorais na <strong>OPBB</strong> e datas estaduais/nacionais na <strong>CBESP</strong> (camadas <code>CBESP</code> ou <code>CBB</code>).</li>
+          <li><strong>Marque "Distribuir nos feeds das Igrejas &amp; ABREJUND":</strong> dentro da organização <code>CBESP</code>, essa opção já vem marcada por padrão tanto para <strong>CBESP</strong> quanto para <strong>CBB</strong> (no cadastro manual e na <em>Importação com IA</em>).</li>
+          <li><strong>Propagação automática imediata:</strong> ao salvar, editar ou excluir um evento compartilhado, o servidor já atualiza automaticamente os feeds de todas as igrejas conectadas — sem precisar esperar o agendador diário das 6h!</li>
+          <li><strong>Sincronização geral sob demanda:</strong> a qualquer momento, clique em <strong><i class="bi bi-broadcast"></i> Sincronizar Todo o Hub</strong> em <em>Organizações (Hub)</em> para revalidar todos os feeds do ecossistema de uma só vez.</li>
+        </ol>
+        <div class="tip-box ok">
+          <i class="bi bi-diagram-3-fill"></i>
+          <div><strong>Regra de Ouro Anti-Duplicidade:</strong> nunca cadastre datas da ABREJUND, OPBB, CBESP ou CBB manualmente dentro da agenda local de uma igreja — atualize na organização-mãe para que o feed sincronize limpo e sem duplicidades em toda a região!</div>
+        </div>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/15_superadmin_cbesp_feeds.png" alt="Cadastro de evento CBB dentro da CBESP com distribuição automática" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 4.2</b> — Cadastro de marco oficial <em>CBB</em> na organização <em>CBESP</em> com distribuição automática para todo o Hub</div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="man-footer">
+      <div id="manFootOrg"><strong>Hub Calendário Regional</strong> · ABREJUND · OPBB · CBESP · Igrejas Locais</div>
+      <div style="margin-top:4px;font-style:italic">"Tudo, porém, seja feito com decência e ordem." — 1 Coríntios 14:40</div>
+    </footer>
+  </main>
+
+  <!-- Lightbox para ampliar qualquer tela ao clicar -->
+  <div id="zoomOverlay" class="zoom-overlay" title="Clique para fechar">
+    <img id="zoomImg" src="" alt="Ampliação da tela">
+  </div>
+
+  <script src="../shared/config.js?v=2.0.4"></script>
+  <script src="../shared/core.js?v=2.0.26"></script>
+  <script>
+    (function () {
+      'use strict';
+      const qs = new URLSearchParams(window.location.search);
+      const slug = IBJP.getOrgSlug();
+      const initialGuia = (qs.get('guia') || 'todos').toLowerCase();
+
+      if (document.getElementById('btnBackApp')) document.getElementById('btnBackApp').href = IBJP.withOrg('../', slug);
+      if (document.getElementById('btnBackAdmin')) document.getElementById('btnBackAdmin').href = IBJP.withOrg('../admin/', slug);
+
+      // Aplica identidade visual da organização ativa (ex.: ?org=ibjp ou ?org=abrejund)
+      IBJP.apiGet('public').then(pub => {
+        const s = pub.settings || {};
+        IBJP.applyBranding(s);
+        const short = s.shortName || slug.toUpperCase();
+        const orgSlug = pub.orgSlug || slug;
+        const isLocal = /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname || '');
+        const prodBase = (s.publicUrl && /^https?:\/\//i.test(s.publicUrl) && !/localhost|127\.0\.0\.1/i.test(s.publicUrl))
+          ? s.publicUrl.replace(/\/?\?.*$/, '').replace(/\/?$/, '/')
+          : 'https://abrejund.github.io/';
+        const pubUrl = isLocal ? IBJP.withOrg(prodBase, orgSlug) : IBJP.buildOrgUrl('', orgSlug);
+        const admUrl = isLocal ? IBJP.withOrg(prodBase + 'admin/', orgSlug) : IBJP.buildOrgUrl('admin/', orgSlug);
+        if (document.getElementById('coverOrgPub')) document.getElementById('coverOrgPub').textContent = pubUrl;
+        if (document.getElementById('coverOrgAdm')) document.getElementById('coverOrgAdm').textContent = admUrl;
+        if (s.shortName) {
+          document.getElementById('manTopTitle').textContent = `Manual Passo a Passo — ${short}`;
+        }
+      }).catch(() => {});
+
+      const tabs = document.querySelectorAll('.man-tab[data-guia]');
+      const chapters = document.querySelectorAll('.man-chapter[data-section]');
+      const toc = document.getElementById('manToc');
+      let currentGuia = 'todos';
+
+      function setGuia(g) {
+        currentGuia = ['todos', 'membresia', 'lideres', 'gestao', 'superadmin'].includes(g) ? g : 'todos';
+        tabs.forEach(t => t.classList.toggle('on', t.dataset.guia === currentGuia));
+        chapters.forEach((sec, idx) => {
+          const show = currentGuia === 'todos' || sec.dataset.section === currentGuia;
+          sec.classList.toggle('hidden-sec', !show);
+          sec.classList.toggle('page-break', currentGuia === 'todos' && idx > 0);
+        });
+        if (toc) toc.style.display = currentGuia === 'todos' ? 'block' : 'none';
+        try {
+          const u = new URL(window.location.href);
+          if (currentGuia === 'todos') u.searchParams.delete('guia');
+          else u.searchParams.set('guia', currentGuia);
+          window.history.replaceState(null, '', u.toString());
+        } catch (_) {}
+      }
+
+      tabs.forEach(t => t.addEventListener('click', () => {
+        setGuia(t.dataset.guia);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }));
+      setGuia(initialGuia);
+
+      document.getElementById('btnPrintPdf').onclick = () => window.print();
+      document.getElementById('btnCopyManLink').onclick = () => {
+        navigator.clipboard.writeText(window.location.href).then(() => {
+          IBJP.toast('Link direto deste guia copiado! Pode colar no WhatsApp.');
+        });
+      };
+
+      // Zoom ao clicar em qualquer print
+      const overlay = document.getElementById('zoomOverlay');
+      const zImg = document.getElementById('zoomImg');
+      document.querySelectorAll('.fig-frame img, .phone-bezel img').forEach(img => {
+        img.addEventListener('click', () => {
+          zImg.src = img.src;
+          zImg.alt = img.alt;
+          overlay.classList.add('on');
+        });
+      });
+      overlay.addEventListener('click', () => overlay.classList.remove('on'));
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') overlay.classList.remove('on'); });
+    })();
+  </script>
+</body>
+</html>
