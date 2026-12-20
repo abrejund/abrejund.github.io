@@ -1433,15 +1433,16 @@
     const newInPrev = st.aiPreview.length - dupInPrev;
     const selInPrev = st.aiPreview.filter(x => x._selected !== false).length;
 
+    const hasPendingInPrev = st.aiPreview.some(x => x.status !== 'Confirmado');
     const previewTable = st.aiPreview.length ? `
       <div class="panel" style="margin-top:14px">
         <div class="panel-head">
           <h2><i class="bi bi-table"></i> Prévia de Revisão (${st.aiPreview.length} extraído(s) · ${newInPrev} novo(s) · ${dupInPrev} já existente(s) · ${IBJP.escH(st.aiEngine)})</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            ${isAdmin() ? `<button class="btn ok sm" id="btnAiConfirmAll" title="Mudar status de todos na prévia para Confirmado"><i class="bi bi-check2-all"></i> Confirmar Todos</button>` : ''}
+            ${(isAdmin() && hasPendingInPrev) ? `<button class="btn sm" id="btnAiConfirmAll" title="Alterar o status na prévia de Pré-agendado para Confirmado"><i class="bi bi-check2-all"></i> Status → Confirmado</button>` : ''}
             ${dupInPrev > 0 ? `<button class="btn sm" id="btnAiSelectNewOnly"><i class="bi bi-funnel"></i> Só Novos (${newInPrev})</button>` : ''}
             <button class="btn sm" id="btnAiToggleAll">Marcar/Desmarcar Todos</button>
-            <button class="btn pri sm" id="btnAiCommit"><i class="bi bi-cloud-arrow-up"></i> Importar Selecionados (${selInPrev})</button>
+            <button class="btn pri sm" id="btnAiCommit"><i class="bi bi-cloud-arrow-up"></i> Salvar e Importar (${selInPrev})</button>
           </div>
         </div>
         ${isCbespOrg ? `<div class="live-check ok" style="margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -2941,6 +2942,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
         $('btnAiConfirmAll').onclick = () => {
           st.aiPreview.forEach(x => { x.status = 'Confirmado'; });
           renderPage();
+          IBJP.toast('Status alterado para Confirmado na prévia. Clique em "Salvar e Importar" para gravar.');
         };
       }
       if ($('btnAiSelectNewOnly')) {
@@ -2959,7 +2961,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
       root.querySelectorAll('[data-ai-chk]').forEach(el => el.onchange = () => {
         st.aiPreview[+el.dataset.aiChk]._selected = el.checked;
         const btnC = $('btnAiCommit');
-        if (btnC) btnC.innerHTML = `<i class="bi bi-cloud-arrow-up"></i> Importar Selecionados (${st.aiPreview.filter(x => x._selected !== false).length})`;
+        if (btnC) btnC.innerHTML = `<i class="bi bi-cloud-arrow-up"></i> Salvar e Importar (${st.aiPreview.filter(x => x._selected !== false).length})`;
       });
       root.querySelectorAll('[data-ai-f]').forEach(el => el.onchange = () => {
         const [i, f] = el.dataset.aiF.split(':');
