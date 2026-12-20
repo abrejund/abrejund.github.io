@@ -292,6 +292,158 @@
     return res.byId[tmpId] || { level: 'ok', conflicts: [], attentions: [] };
   }
 
+  // ── MOTOR ANTI-DUPLICIDADE (EVITA "REMONTE" NA IMPORTAÇÃO IA E GERENCIA DUPLICATAS) ──
+  const DUP_STOPWORDS = new Set([
+    'de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'as', 'os', 'em', 'na', 'no', 'nas', 'nos',
+    'para', 'pra', 'com', 'por', 'pela', 'pelo', 'ao', 'aos', 'um', 'uma', 'uns', 'umas',
+    'dia', 'nossa', 'nosso', 'igreja', 'programacao', 'celebracao', 'noite', 'manha', 'tarde'
+  ]);
+
+  function normalizeDupTitle(s) {
+    return semAc(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function dupTokens(s) {
+    return normalizeDupTitle(s)
+      .split(/\s+/)
+      .filter(w => w.length >= 2 && !DUP_STOPWORDS.has(w));
+  }
+
+  function eventsLookDuplicate(a, b) {
+    if (!a || !b || !a.startDate || !b.startDate) return null;
+    if (a.status === 'Cancelado' || b.status === 'Cancelado') return null;
+    // Dois eventos vindos do MESMO feed oficial sincronizado com IDs diferentes não são duplicidades locais
+    if (a.sourceFeed && b.sourceFeed && a.sourceFeed === b.sourceFeed) return null;
+    // Um evento local Confirmado da igreja celebrando uma data oficial de feed externo (CBB/CBESP) em camadas diferentes não é duplicidade
+    if (a.status === 'Confirmado' && b.status === 'Confirmado' && Boolean(a.sourceFeed) !== Boolean(b.sourceFeed) && a.layer !== b.layer) return null;
+    // Somente na mesma data de início (evita confundir Noite 1 / Noite 2 em dias seguidos)
+    if (a.startDate !== b.startDate) return null;
+
+    const na = normalizeDupTitle(a.title);
+    const nb = normalizeDupTitle(b.title);
+    if (!na || !nb) return null;
+
+    // Se ambos têm horário explícito com mais de 60 min de diferença (ex.: 09:00 vs 19:00), só é duplicado se o título for idêntico
+    const taMin = !a.allDay && a.startTime ? timeToMin(a.startTime) : null;
+    const tbMin = !b.allDay && b.startTime ? timeToMin(b.startTime) : null;
+    const diffTime = (taMin != null && tbMin != null) ? Math.abs(taMin - tbMin) : 0;
+
+    // 1. Mesmo título exato na mesma data
+    if (na === nb) {
+      return { kind: 'exact', score: 100, reason: 'Título e data idênticos' };
+    }
+    if (diffTime > 60) return null;
+
+    // 2. Um título contém o outro (mesma data)
+    const minLen = Math.min(na.length, nb.length);
+    if (minLen >= 6 && (na.includes(nb) || nb.includes(na))) {
+      // Se ambos já são Confirmados de camadas diferentes com nomes distintos, só marca se um for sub-frase muito próxima
+      if (a.status === 'Confirmado' && b.status === 'Confirmado' && !a.sourceFeed !== !b.sourceFeed === false && minLen / Math.max(na.length, nb.length) < 0.65) {
+        // continua para checagem de tokens
+      } else {
+        return { kind: 'near', score: 90, reason: 'Título equivalente na mesma data' };
+      }
+    }
+
+    // 3. Sobreposição de palavras relevantes na mesma data
+    const ta = new Set(dupTokens(a.title));
+    const tb = new Set(dupTokens(b.title));
+    if (!ta.size || !tb.size) return null;
+
+    let common = 0;
+    ta.forEach(w => { if (tb.has(w)) common++; });
+    const minSize = Math.min(ta.size, tb.size);
+    const maxSize = Math.max(ta.size, tb.size);
+    const ratioMin = common / minSize;
+    const ratioMax = common / maxSize;
+
+    // Evita falso positivo em eventos curtos genéricos (ex.: "Culto Matutino" vs "Culto Adoração")
+    const bothConfirmed = a.status === 'Confirmado' && b.status === 'Confirmado';
+    if (common >= 2 && ratioMin >= 0.65 && (!bothConfirmed || ratioMax >= 0.55)) {
+      return { kind: 'near', score: Math.round(70 + ratioMin * 20), reason: 'Evento semelhante na mesma data' };
+    }
+
+    // 4. Palavra-chave específica + mesmo ministério ou mesmo horário (captura variações de redação na importação IA)
+    const sameMin = Boolean(a.ministryId && a.ministryId === b.ministryId);
+    const sameTime = Boolean(taMin != null && tbMin != null && diffTime <= 30);
+    const sameLayer = Boolean(a.layer && a.layer === b.layer);
+    if (!bothConfirmed && common >= 1 && (sameMin || sameTime || sameLayer)) {
+      const strongMatch = ['aniversario', 'ceia', 'administrativo', 'teens', 'interjuba', 'personagem', 'sos', 'vigilia', 'virgilia', 'pascoa', 'ebd', 'ebf', 'amigo', 'coracao']
+        .some(k => ta.has(k) && tb.has(k));
+      if (strongMatch) {
+        return { kind: 'near', score: 78, reason: 'Mesmo evento com redação diferente na mesma data' };
+      }
+      // Typo de 1 palavra com prefixo comum >= 6 chars (ex.: "Projeto Personagem" vs "Projeto Personalidade")
+      if (sameTime && common >= 1) {
+        let prefixHits = 0;
+        ta.forEach(wa => {
+          if (tb.has(wa)) return;
+          tb.forEach(wb => {
+            if (wa.length >= 6 && wb.length >= 6 && wa.slice(0, 6) === wb.slice(0, 6)) prefixHits++;
+          });
+        });
+        if (prefixHits >= 1) {
+          return { kind: 'near', score: 75, reason: 'Possível erro de digitação do mesmo evento no mesmo horário' };
+        }
+      }
+    }
+    return null;
+  }
+
+  function scoreEventKeepPriority(ev) {
+    let sc = 0;
+    if (ev.status === 'Confirmado') sc += 100;
+    if (ev.sourceFeed) sc += 60;
+    if (ev.visibility === 'interno') sc += 25;
+    if (!ev.allDay && ev.startTime) sc += 15;
+    if (ev.description) sc += 8;
+    if (ev.locationText) sc += 5;
+    if (/^ev-0\d{3}$/.test(String(ev.id || ''))) sc += 12;
+    return sc;
+  }
+
+  function checkDuplicateEvent(candidate, existingEvents) {
+    const list = (existingEvents || []).filter(e => e && e.id !== candidate.id && e.status !== 'Cancelado');
+    let best = null;
+    for (const ex of list) {
+      const hit = eventsLookDuplicate(candidate, ex);
+      if (hit && (!best || hit.score > best.score)) {
+        best = Object.assign({ existing: ex }, hit);
+      }
+    }
+    return best;
+  }
+
+  function findDuplicateGroups(events) {
+    const active = (events || []).filter(e => e && e.status !== 'Cancelado');
+    // Ordena do mais confiável (Confirmado / Feed oficial) para o menos confiável (Pré-agendado IA)
+    // Evita encadeamento transitivo que juntaria 2 eventos legítimos diferentes!
+    const sorted = active.slice().sort((a, b) => scoreEventKeepPriority(b) - scoreEventKeepPriority(a));
+    const canonical = []; // { keep, duplicates: [], reason: '' }
+
+    for (const ev of sorted) {
+      let bestGrp = null;
+      let bestHit = null;
+      for (const grp of canonical) {
+        const hit = eventsLookDuplicate(ev, grp.keep);
+        if (hit && (!bestHit || hit.score > bestHit.score)) {
+          bestHit = hit;
+          bestGrp = grp;
+        }
+      }
+      if (bestGrp) {
+        bestGrp.duplicates.push(ev);
+        if (!bestGrp.reason) bestGrp.reason = bestHit.reason;
+      } else {
+        canonical.push({ keep: ev, duplicates: [], reason: '' });
+      }
+    }
+
+    return canonical
+      .filter(g => g.duplicates.length > 0)
+      .sort((a, b) => (a.keep.startDate || '').localeCompare(b.keep.startDate || ''));
+  }
+
   // ── GERADOR DE RECORRÊNCIA ──
   function expandRecurrence(baseEvent, rec) {
     if (!rec || !rec.type || rec.type === 'nenhuma') return [baseEvent];
@@ -934,6 +1086,7 @@
     save_events: 'Salvando evento na planilha...',
     set_event_status: 'Atualizando status do evento...',
     delete_event: 'Excluindo evento da planilha...',
+    delete_events_batch: 'Removendo eventos duplicados em lote...',
     save_settings: 'Salvando configurações na nuvem...',
     sync_feeds: 'Sincronizando agendas cooperativas...',
     clear_layer_manual_events: 'Limpando eventos manuais antigos...',
@@ -1058,6 +1211,7 @@
     applyBranding, darkenHex, getPrimaryLayerId, buildLookup,
     getDefaultOrgSlug, getOrgSlug, withOrg, buildOrgUrl, makeMonogramIconDataUrl, applyDynamicPWA,
     analyzeConflicts, checkSingleEventConflict, expandRecurrence,
+    normalizeDupTitle, eventsLookDuplicate, checkDuplicateEvent, findDuplicateGroups,
     downloadICS, getPublicUrl, buildWhatsAppEventText, buildWhatsAppWeekText, openWhatsApp,
     exportXLSX, printCalendarPDF,
     resolveApiBase, isGasUrl, getSessionToken, setSessionToken, clearSessionToken, apiGet, apiPost, toast

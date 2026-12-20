@@ -604,6 +604,31 @@
     .det-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
     .det-acoes .btn { flex: 1; min-width: 165px; }
 
+    /* Banner de filtro ativo (evita achar que o calendário está vazio quando um ministério está filtrado) */
+    .active-flt-bar {
+      background: var(--warn-bg);
+      color: var(--warn-tx);
+      border: 1.5px solid color-mix(in srgb, #F59E0B 48%, transparent);
+      border-radius: 12px;
+      padding: 9px 13px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+    }
+    .active-flt-bar .flt-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .active-flt-bar .flt-tag {
+      background: rgba(255, 255, 255, .75);
+      color: #78350F;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-weight: 700;
+      font-size: 11.5px;
+    }
+
     .vazio { text-align: center; padding: 42px 18px; color: var(--mut); }
     .vazio i { font-size: 36px; opacity: .45; display: block; margin-bottom: 8px; }
 
@@ -691,6 +716,7 @@
   </section>
 
   <main class="wrap">
+    <div id="activeFilterBar"></div>
     <div id="conteudo" class="entra"></div>
   </main>
 
@@ -729,7 +755,7 @@
   </div>
 
   <script src="shared/config.js?v=2.0.4"></script>
-  <script src="shared/core.js?v=2.0.12"></script>
+  <script src="shared/core.js?v=2.0.21"></script>
   <script src="shared/planilha-mes.js?v=2.0.4"></script>
   <script>
   (function () {
@@ -1147,7 +1173,14 @@
         return `<tr><td class="mn"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${min.color};margin-right:6px"></span>${IBJP.escH(min.name)}</td>${tds}<td class="cell" style="background:var(--brand-soft);color:var(--brand-soft-tx)">${tot}</td></tr>`;
       }).filter(Boolean).join('');
 
+      const otherYear = !inYear.length && list.length ? Number((list[0].startDate || '').slice(0, 4)) : 0;
+      const otherYearCount = otherYear ? list.filter(e => e.startDate.startsWith(String(otherYear) + '-')).length : 0;
+
       return `
+        ${otherYear && otherYear !== y ? `<div class="tema-banner" style="border-left-color:var(--brand-accent)">
+          <div><i class="bi bi-calendar2-range" style="color:var(--brand)"></i> Sem eventos em ${y}, mas há <strong>${otherYearCount} evento(s) em ${otherYear}</strong>.</div>
+          <button type="button" class="btn pri sm" data-switch-ano="${otherYear}"><i class="bi bi-arrow-right-circle"></i> Ver ano ${otherYear}</button>
+        </div>` : ''}
         <div class="ano-box">
           <h3>Volume de eventos em ${y} (${inYear.length} no total · toque no mês para abrir)</h3>
           <div class="barras-12">${bars}</div>
@@ -1162,17 +1195,74 @@
       `;
     }
 
+    function renderActiveFilterBar(filteredCount) {
+      const box = $('activeFilterBar');
+      if (!box || !state.data) return;
+      const tags = [];
+      const lk = state.lookup;
+      if (state.layer !== 'TODOS') tags.push(`Origem: ${lk.layer(state.layer).short || state.layer}`);
+      if (state.ministryId) tags.push(`Ministério: ${lk.ministry(state.ministryId).name}`);
+      if (state.spaceId) tags.push(`Espaço: ${lk.space(state.spaceId).name}`);
+      if (state.query.trim()) tags.push(`Busca: "${state.query.trim()}"`);
+
+      if (!tags.length) {
+        box.innerHTML = '';
+        return;
+      }
+      const totalAll = (state.data.events || []).length;
+      box.innerHTML = `<div class="active-flt-bar">
+        <div class="flt-pills">
+          <strong><i class="bi bi-funnel-fill"></i> Filtro ativo:</strong>
+          ${tags.map(t => `<span class="flt-tag">${IBJP.escH(t)}</span>`).join('')}
+          <span style="opacity:.85">(exibindo <b>${filteredCount}</b> de ${totalAll} eventos)</span>
+        </div>
+        <button type="button" class="btn pri sm" id="btnResetAllFilters"><i class="bi bi-x-circle"></i> Mostrar todos os eventos</button>
+      </div>`;
+      const btn = $('btnResetAllFilters');
+      if (btn) {
+        btn.onclick = () => {
+          state.layer = 'TODOS';
+          state.ministryId = '';
+          state.spaceId = '';
+          state.query = '';
+          $('selMinisterio').value = '';
+          $('selEspaco').value = '';
+          $('inpBusca').value = '';
+          $('btnLimpaBusca').classList.remove('on');
+          renderLayerChips();
+          render();
+        };
+      }
+    }
+
+    function renderNextYearHint(list) {
+      if (state.view !== 'mes' && state.view !== 'planilha') return '';
+      const ym = `${state.year}-${IBJP.pad(state.month + 1)}`;
+      const curMonthCount = list.filter(e => e.startDate.startsWith(ym)).length;
+      const nextY = state.year + 1;
+      const nextYCount = list.filter(e => e.startDate.startsWith(String(nextY) + '-')).length;
+      if (nextYCount >= 15 && curMonthCount <= 8) {
+        return `<div class="tema-banner" style="border-left-color:var(--brand-accent)">
+          <div><i class="bi bi-calendar2-range" style="color:var(--brand)"></i> <strong>Calendário ${nextY} já disponível</strong> (${nextYCount} eventos programados)</div>
+          <button type="button" class="btn pri sm" data-jump-year="${nextY}" data-jump-month="0"><i class="bi bi-arrow-right-circle"></i> Ir para Janeiro ${nextY}</button>
+        </div>`;
+      }
+      return '';
+    }
+
     function render() {
       if (!state.data) return;
       updateNavHeader();
       const list = filteredEvents();
+      renderActiveFilterBar(list.length);
       let html = '';
       if (state.view === 'hoje') html = renderHoje(list);
-      else if (state.view === 'mes') html = renderMes(list);
+      else if (state.view === 'mes') html = renderNextYearHint(list) + renderMes(list);
       else if (state.view === 'planilha') {
         const s = state.data.settings || {};
         const mTheme = s.monthlyThemes && s.monthlyThemes[String(state.month + 1)];
-        html = (mTheme ? `<div class="tema-banner"><div><strong style="color:var(--brand)">${IBJP.MESES[state.month]} ${state.year}</strong> · ${IBJP.escH(mTheme)}</div><span class="badge brand">Planilha 1–31 (Remonte de Datas)</span></div>` : '')
+        html = renderNextYearHint(list)
+          + (mTheme ? `<div class="tema-banner"><div><strong style="color:var(--brand)">${IBJP.MESES[state.month]} ${state.year}</strong> · ${IBJP.escH(mTheme)}</div><span class="badge brand">Planilha 1–31 (Remonte de Datas)</span></div>` : '')
           + IBJPPlanilha.renderPlanilhaMes({
             year: state.year, month: state.month, events: list,
             data: state.data, lookup: state.lookup, analysis: state.analysis,
@@ -1322,15 +1412,22 @@
       if (grpEl) { state.listGroup = grpEl.dataset.grp; render(); return; }
       const pmEl = e.target.closest('[data-plan-mode]');
       if (pmEl) { state.planMode = pmEl.dataset.planMode; render(); return; }
+      const sa = e.target.closest('[data-switch-ano]');
+      if (sa) {
+        state.year = Number(sa.dataset.switchAno);
+        render();
+        return;
+      }
       const jm = e.target.closest('[data-jump-month]');
       if (jm) {
+        if (jm.dataset.jumpYear) state.year = Number(jm.dataset.jumpYear);
         state.month = Number(jm.dataset.jumpMonth);
         if (jm.dataset.jumpMin) {
           state.ministryId = jm.dataset.jumpMin;
           $('selMinisterio').value = state.ministryId;
         }
-        state.view = 'mes';
-        document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.view === 'mes'));
+        state.view = state.view === 'planilha' ? 'planilha' : 'mes';
+        document.querySelectorAll('.abas button').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
         render();
       }
     });

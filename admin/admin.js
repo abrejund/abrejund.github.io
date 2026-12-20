@@ -27,9 +27,11 @@
     aiFileBase64: '',
     aiFileMime: '',
     aiFileName: '',
+    aiText: '',
     aiPreview: [],
     aiWarning: '',
     aiEngine: '',
+    dupGroups: [],
     // Estado de Mensagens
     msgTab: 'whatsapp', // whatsapp | telao | email | telegram | agenda
     emailProfile: 'admin',
@@ -160,6 +162,7 @@
     st.data = data;
     st.lookup = IBJP.buildLookup(data);
     st.analysis = IBJP.analyzeConflicts(data.events, data.spaces, data.layers, data.settings);
+    st.dupGroups = IBJP.findDuplicateGroups(data.events);
 
     const s = data.settings || {};
     const activeSlug = data.orgSlug || IBJP.getOrgSlug();
@@ -321,7 +324,19 @@
       </div>`)
     ].join('') : '<div style="padding:18px;text-align:center;color:var(--mut);font-size:12.5px"><i class="bi bi-shield-check" style="color:var(--ok);font-size:20px;display:block;margin-bottom:4px"></i>Nenhum conflito ou alerta encontrado!</div>';
 
+    const dupCount = (st.dupGroups || []).reduce((acc, g) => acc + g.duplicates.length, 0);
+    const dupBanner = (isAdmin() && dupCount > 0) ? `
+      <div class="live-check bad" style="margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div>
+          <strong><i class="bi bi-layers-half"></i> ${dupCount} evento(s) duplicado(s) detectado(s) no calendário (${st.dupGroups.length} grupo(s))!</strong><br>
+          <span style="font-size:11.5px;opacity:.9">Provavelmente causados por uma reimportação de arquivo. Você pode revisar e limpar tudo em 1 clique sem perder os eventos confirmados.</span>
+        </div>
+        <button class="btn danger sm" id="btnDashCleanDups"><i class="bi bi-stars"></i> Revisar &amp; Limpar Duplicidades</button>
+      </div>
+    ` : '';
+
     return `
+      ${dupBanner}
       <div class="kpis">
         <div class="kpi" data-kpi="todos"><div class="ic"><i class="bi bi-calendar2-check"></i></div><div><div class="v">${evs.length}</div><div class="l">Eventos Ativos</div></div></div>
         <div class="kpi warn" data-kpi="pendentes"><div class="ic"><i class="bi bi-hourglass-split"></i></div><div><div class="v">${pends.length}</div><div class="l">Pré-agendados</div></div></div>
@@ -583,6 +598,10 @@
             ${layers.map(l => `<button class="chip ${st.layer === l.id ? 'on' : ''}" data-cal-layer="${IBJP.escH(l.id)}"><span class="pt" style="background:${l.color}"></span>${IBJP.escH(l.short || l.name)}</button>`).join('')}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${isAdmin() ? (() => {
+              const dc = (st.dupGroups || []).reduce((a, g) => a + g.duplicates.length, 0);
+              return `<button class="btn ${dc ? 'danger' : ''} sm" id="btnCalDups" title="Detectar e remover eventos duplicados ou pré-agendamentos em lote"><i class="bi bi-intersect"></i> ${dc ? `Duplicidades (${dc})` : 'Duplicidades / Lotes'}</button>`;
+            })() : ''}
             <button class="btn xls sm" id="btnExpXls"><i class="bi bi-file-earmark-excel"></i> Excel (.xlsx)</button>
             <button class="btn pdf sm" id="btnExpPdfA4"><i class="bi bi-file-earmark-pdf"></i> PDF A4 Paisagem</button>
             <button class="btn sm" id="btnExpPdfMob"><i class="bi bi-phone"></i> PDF Celular</button>
@@ -1027,12 +1046,18 @@
       const box = $('liveConflictBox');
       if (!cand.startDate) return;
       const res = IBJP.checkSingleEventConflict(cand, st.data.events, st.data.spaces, st.data.layers, st.data.settings);
+      const dup = !isEdit ? IBJP.checkDuplicateEvent(cand, st.data.events) : null;
+      const dupHtml = dup
+        ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed currentColor"><strong><i class="bi bi-intersect"></i> Possível duplicidade (${IBJP.escH(dup.reason)}):</strong> já existe "${IBJP.escH(dup.existing.title)}" (${IBJP.escH(st.lookup.layer(dup.existing.layer).short)} · ${dup.existing.status === 'Pre-agendado' ? 'Pré-agendado' : 'Confirmado'}) nesta data.</div>`
+        : '';
       if (res.level === 'conflict') {
         box.className = 'live-check bad';
-        box.innerHTML = `<strong><i class="bi bi-exclamation-octagon"></i> Conflito de Espaço Físico detectado:</strong><br>${res.conflicts.map(c => IBJP.escH(c.message)).join('<br>')}`;
-      } else if (res.level === 'attention') {
+        box.innerHTML = `<strong><i class="bi bi-exclamation-octagon"></i> Conflito de Espaço Físico detectado:</strong><br>${res.conflicts.map(c => IBJP.escH(c.message)).join('<br>')}${dupHtml}`;
+      } else if (res.level === 'attention' || dup) {
         box.className = 'live-check warn';
-        box.innerHTML = `<strong><i class="bi bi-exclamation-triangle"></i> Atenção de Agenda:</strong><br>${res.attentions.map(a => IBJP.escH(a.message)).join('<br>')}`;
+        box.innerHTML = res.level === 'attention'
+          ? `<strong><i class="bi bi-exclamation-triangle"></i> Atenção de Agenda:</strong><br>${res.attentions.map(a => IBJP.escH(a.message)).join('<br>')}${dupHtml}`
+          : `<strong><i class="bi bi-intersect"></i> Atenção — Evento parecido já cadastrado nesta data!</strong><br>Já existe <strong>"${IBJP.escH(dup.existing.title)}"</strong> (${IBJP.escH(st.lookup.layer(dup.existing.layer).short)} · ${dup.existing.status === 'Pre-agendado' ? 'Pré-agendado' : 'Confirmado'}). Confira antes de salvar para evitar duplicidade.`;
       } else {
         box.className = 'live-check ok';
         box.innerHTML = `<strong><i class="bi bi-check-circle"></i> Espaço e horário livres!</strong> Nenhum conflito encontrado com a agenda atual.`;
@@ -1053,8 +1078,8 @@
         if ($('shareRegionalBox')) $('shareRegionalBox').style.display = $('efLayer').value === priLayerId ? '' : 'none';
       });
     }
-    ['efStart', 'efEnd', 'efTimeStart', 'efTimeEnd', 'efLayer', 'efMin', 'efSpace', 'efStatus', 'efMedia'].forEach(id => {
-      if ($(id)) $(id).addEventListener('change', runLiveCheck);
+    ['efTitle', 'efStart', 'efEnd', 'efTimeStart', 'efTimeEnd', 'efLayer', 'efMin', 'efSpace', 'efStatus', 'efMedia'].forEach(id => {
+      if ($(id)) $(id).addEventListener(id === 'efTitle' ? 'input' : 'change', runLiveCheck);
     });
     runLiveCheck();
 
@@ -1086,6 +1111,308 @@
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
+  // 3B. GERENCIADOR DE DUPLICIDADES & LIMPEZA EM LOTE (ANTI-REMONTE)
+  // ═══════════════════════════════════════════════════════════════════════════
+  function openDuplicatesManagerModal(initialTab) {
+    if (!isAdmin()) return IBJP.toast('Apenas Administrador ou Secretaria pode limpar duplicidades.', 'warn');
+    let activeTab = initialTab || (st.dupGroups.length ? 'dups' : 'pendentes');
+    const lk = st.lookup;
+
+    function getPendingList() {
+      return (st.data.events || [])
+        .filter(e => e.status === 'Pre-agendado')
+        .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
+    }
+
+    async function runBatchDelete(ids, btnEl) {
+      if (!ids.length) return IBJP.toast('Nenhum evento selecionado para remover.', 'warn');
+      if (!confirm(`Remover permanentemente ${ids.length} evento(s) selecionado(s)?\n\nOs eventos originais Confirmados e os Feeds Oficiais mantidos NÃO serão alterados.`)) return;
+      const origHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) { btnEl.disabled = true; btnEl.innerHTML = `<i class="bi bi-hourglass-split"></i> Removendo ${ids.length} evento(s)...`; }
+      try {
+        const res = await IBJP.apiPost('delete_events_batch', { ids });
+        closeModal(true);
+        applyAppData(res);
+        IBJP.toast(res.message || `${res.removedCount || ids.length} evento(s) removido(s) com sucesso!`);
+      } catch (err) {
+        const msg = String((err && err.message) || '');
+        if (/desconhecida|delete_events_batch/i.test(msg)) {
+          // Fallback de compatibilidade se o gas/Codigo.gs ainda estiver na versão antiga
+          const goCompat = confirm(
+            `O servidor Google Apps Script ainda precisa receber a atualização do gas/Codigo.gs para excluir ${ids.length} eventos em 2 segundos.\n\n` +
+            `Deseja excluir um por um agora em modo compatibilidade? (${ids.length <= 20 ? 'leva ~20 segundos' : 'para ' + ids.length + ' itens pode levar alguns minutos; recomendamos atualizar o gas/Codigo.gs primeiro'})`
+          );
+          if (!goCompat) {
+            if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHtml; }
+            return;
+          }
+          let done = 0;
+          let lastRes = null;
+          try {
+            for (const id of ids) {
+              done++;
+              if (btnEl) btnEl.innerHTML = `<i class="bi bi-hourglass-split"></i> Removendo ${done}/${ids.length}...`;
+              lastRes = await IBJP.apiPost('delete_event', { id });
+            }
+            closeModal(true);
+            if (lastRes) applyAppData(lastRes);
+            IBJP.toast(`${done} evento(s) removido(s) com sucesso!`);
+          } catch (e2) {
+            if (lastRes) applyAppData(lastRes);
+            IBJP.toast(`Removidos ${done - 1}/${ids.length} antes do erro: ${e2.message}`, 'bad');
+            if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHtml; }
+          }
+        } else {
+          IBJP.toast(msg || 'Erro ao excluir eventos.', 'bad');
+          if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = origHtml; }
+        }
+      }
+    }
+
+    function renderDupModal() {
+      const groups = st.dupGroups || [];
+      const totalDups = groups.reduce((acc, g) => acc + g.duplicates.length, 0);
+      const pends = getPendingList();
+      const iaPends = pends.filter(e => /^ev-[0-9a-f]{8}$/.test(String(e.id || '')) && !e.sourceFeed);
+
+      let inner = '';
+      if (activeTab === 'dups') {
+        if (!groups.length) {
+          inner = `<div class="live-check ok" style="text-align:center;padding:24px">
+            <i class="bi bi-shield-check" style="font-size:28px;display:block;margin-bottom:6px"></i>
+            <strong>Nenhuma duplicidade encontrada!</strong><br>
+            Seu calendário está limpo e sem eventos remontados.
+          </div>`;
+        } else {
+          inner = `
+            <div class="live-check warn" style="margin-bottom:12px">
+              <strong><i class="bi bi-shield-exclamation"></i> Como funciona a limpeza segura:</strong> para cada grupo abaixo, o sistema mantém o evento <strong>mais confiável</strong> (verde — Confirmado ou Feed oficial) e pré-seleciona apenas a <strong>cópia duplicada</strong> (vermelho) para remoção. Revise e clique em <strong>Remover Selecionados</strong>.
+            </div>
+            <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn sm" id="btnDupAll">Marcar todas as cópias (${totalDups})</button>
+                <button type="button" class="btn sm" id="btnDupNone">Desmarcar todas</button>
+              </div>
+              <button type="button" class="btn danger sm" id="btnDupDelete"><i class="bi bi-trash"></i> Remover Selecionados (<span id="dupSelCnt">${totalDups}</span>)</button>
+            </div>
+            <div style="max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px">
+              ${groups.map(g => {
+                const k = g.keep;
+                const kLay = lk.layer(k.layer);
+                return `<div style="border:1px solid var(--borda);border-radius:12px;padding:10px 12px;background:var(--bg-subtle)">
+                  <div style="font-size:11px;font-weight:700;color:var(--mut);margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <span><i class="bi bi-calendar-event"></i> ${IBJP.fmtDateBR(k.startDate)}</span>
+                    <span>${IBJP.escH(g.reason)}</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:var(--ok-bg);color:var(--ok-tx);font-size:12px;margin-bottom:5px">
+                    <span class="badge ok">MANTER</span>
+                    <div style="flex:1;min-width:0">
+                      <b>${IBJP.escH(k.title)}</b>
+                      <div style="font-size:11px;opacity:.85">${IBJP.fmtTimeRange(k)} · ${IBJP.escH(kLay.short)} · ${IBJP.escH(lk.ministry(k.ministryId).name)} · ${k.sourceFeed ? 'Feed Oficial' : k.status}</div>
+                    </div>
+                  </div>
+                  ${g.duplicates.map(d => {
+                    const dLay = lk.layer(d.layer);
+                    return `<label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:var(--bad-bg);color:var(--bad-tx);font-size:12px;cursor:pointer;margin-top:4px">
+                      <input type="checkbox" class="dup-del-chk" value="${IBJP.escH(d.id)}" checked style="width:auto;margin:0">
+                      <span class="badge bad">REMOVER</span>
+                      <div style="flex:1;min-width:0">
+                        <b>${IBJP.escH(d.title)}</b>
+                        <div style="font-size:11px;opacity:.85">${IBJP.fmtTimeRange(d)} · ${IBJP.escH(dLay.short)} · ${IBJP.escH(lk.ministry(d.ministryId).name)} · ${d.status === 'Pre-agendado' ? 'Pré-agendado' : d.status} (${IBJP.escH(d.id)})</div>
+                      </div>
+                    </label>`;
+                  }).join('')}
+                </div>`;
+              }).join('')}
+            </div>
+          `;
+        }
+      } else {
+        inner = `
+          <div class="live-check ${iaPends.length > 10 ? 'warn' : 'ok'}" style="margin-bottom:12px">
+            <strong><i class="bi bi-lightning-charge"></i> Limpeza Rápida de Pré-agendamentos / Importações IA:</strong><br>
+            Se um arquivo foi importado por engano (gerando vários eventos <em>Pré-agendados</em>), selecione abaixo o lote que deseja remover de uma só vez. Eventos <strong>Confirmados</strong> nunca aparecem nesta lista.
+          </div>
+          <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${iaPends.length ? `<button type="button" class="btn sm" id="btnPendIaOnly">Marcar Importados IA (${iaPends.length})</button>` : ''}
+              <button type="button" class="btn sm" id="btnPendAll">Marcar Todos (${pends.length})</button>
+              <button type="button" class="btn sm" id="btnPendNone">Desmarcar Todos</button>
+            </div>
+            <button type="button" class="btn danger sm" id="btnPendDelete"><i class="bi bi-trash"></i> Excluir Selecionados (<span id="pendSelCnt">${iaPends.length}</span>)</button>
+          </div>
+          ${pends.length ? `<div class="tbl-wrap" style="max-height:400px;overflow:auto">
+            <table class="tbl">
+              <thead><tr><th style="width:32px"></th><th>Data</th><th>Evento</th><th>Origem</th><th>Ministério</th><th>ID</th></tr></thead>
+              <tbody>
+                ${pends.map(e => {
+                  const isIa = /^ev-[0-9a-f]{8}$/.test(String(e.id || '')) && !e.sourceFeed;
+                  const lay = lk.layer(e.layer);
+                  return `<tr>
+                    <td><input type="checkbox" class="pend-del-chk" data-is-ia="${isIa ? '1' : '0'}" value="${IBJP.escH(e.id)}" ${isIa ? 'checked' : ''}></td>
+                    <td style="white-space:nowrap">${IBJP.fmtDateBR(e.startDate)}</td>
+                    <td><b>${IBJP.escH(e.title)}</b>${e.startTime ? ` <small style="color:var(--mut)">(${IBJP.escH(e.startTime)})</small>` : ''}</td>
+                    <td><span class="badge" style="background:${lay.color};color:#fff">${IBJP.escH(lay.short)}</span></td>
+                    <td style="font-size:11.5px">${IBJP.escH(lk.ministry(e.ministryId).name)}</td>
+                    <td style="font-size:11px;color:var(--mut)"><code>${IBJP.escH(e.id)}</code></td>
+                  </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>` : '<div style="text-align:center;padding:24px;color:var(--mut)">Nenhum evento pré-agendado no momento.</div>'}
+        `;
+      }
+
+      const html = `
+        <div class="tabs-bar" style="margin-bottom:12px">
+          <button type="button" class="${activeTab === 'dups' ? 'on' : ''}" data-dup-tab="dups"><i class="bi bi-intersect"></i> Duplicidades (${totalDups})</button>
+          <button type="button" class="${activeTab === 'pendentes' ? 'on' : ''}" data-dup-tab="pendentes"><i class="bi bi-hourglass-split"></i> Pré-agendados / Lotes IA (${pends.length})</button>
+        </div>
+        ${inner}
+      `;
+
+      openModal('Gerenciar Duplicidades & Limpeza em Lote', 'Proteção anti-remonte para manter o calendário sempre limpo', html, true);
+
+      document.querySelectorAll('[data-dup-tab]').forEach(b => b.onclick = () => {
+        activeTab = b.dataset.dupTab;
+        renderDupModal();
+      });
+
+      if (activeTab === 'dups') {
+        const updateCnt = () => {
+          const n = document.querySelectorAll('.dup-del-chk:checked').length;
+          if ($('dupSelCnt')) $('dupSelCnt').textContent = String(n);
+        };
+        document.querySelectorAll('.dup-del-chk').forEach(c => c.onchange = updateCnt);
+        if ($('btnDupAll')) $('btnDupAll').onclick = () => { document.querySelectorAll('.dup-del-chk').forEach(c => c.checked = true); updateCnt(); };
+        if ($('btnDupNone')) $('btnDupNone').onclick = () => { document.querySelectorAll('.dup-del-chk').forEach(c => c.checked = false); updateCnt(); };
+        if ($('btnDupDelete')) $('btnDupDelete').onclick = () => {
+          const ids = Array.from(document.querySelectorAll('.dup-del-chk:checked')).map(c => c.value);
+          runBatchDelete(ids, $('btnDupDelete'));
+        };
+      } else {
+        const updateCnt = () => {
+          const n = document.querySelectorAll('.pend-del-chk:checked').length;
+          if ($('pendSelCnt')) $('pendSelCnt').textContent = String(n);
+        };
+        document.querySelectorAll('.pend-del-chk').forEach(c => c.onchange = updateCnt);
+        if ($('btnPendIaOnly')) $('btnPendIaOnly').onclick = () => { document.querySelectorAll('.pend-del-chk').forEach(c => c.checked = (c.dataset.isIa === '1')); updateCnt(); };
+        if ($('btnPendAll')) $('btnPendAll').onclick = () => { document.querySelectorAll('.pend-del-chk').forEach(c => c.checked = true); updateCnt(); };
+        if ($('btnPendNone')) $('btnPendNone').onclick = () => { document.querySelectorAll('.pend-del-chk').forEach(c => c.checked = false); updateCnt(); };
+        if ($('btnPendDelete')) $('btnPendDelete').onclick = () => {
+          const ids = Array.from(document.querySelectorAll('.pend-del-chk:checked')).map(c => c.value);
+          runBatchDelete(ids, $('btnPendDelete'));
+        };
+      }
+    }
+
+    renderDupModal();
+  }
+
+  // ── LEITOR NATIVO DE WORD (.docx) NO NAVEGADOR (ZERO DEPENDÊNCIAS EXTERNAS) ──
+  async function extractDocxTextFromFile(file) {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    const dv = new DataView(buf);
+
+    // Localiza End of Central Directory (PK\x05\x06)
+    let eocd = -1;
+    const minPos = Math.max(0, bytes.length - 65557);
+    for (let i = bytes.length - 22; i >= minPos; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('Arquivo .docx inválido ou corrompido (estrutura ZIP não encontrada).');
+
+    const cdCount = dv.getUint16(eocd + 10, true);
+    const cdOffset = dv.getUint32(eocd + 16, true);
+    const decoder = new TextDecoder('utf-8');
+
+    let pos = cdOffset;
+    let targetEntry = null;
+    for (let i = 0; i < cdCount && pos + 46 <= bytes.length; i++) {
+      if (dv.getUint32(pos, true) !== 0x02014b50) break;
+      const method = dv.getUint16(pos + 10, true);
+      const compSize = dv.getUint32(pos + 20, true);
+      const nameLen = dv.getUint16(pos + 28, true);
+      const extraLen = dv.getUint16(pos + 30, true);
+      const commentLen = dv.getUint16(pos + 32, true);
+      const localOffset = dv.getUint32(pos + 42, true);
+      const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+      if (name === 'word/document.xml') {
+        targetEntry = { method, compSize, localOffset };
+        break;
+      }
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+    if (!targetEntry) throw new Error('Conteúdo word/document.xml não encontrado dentro do arquivo .docx.');
+
+    const lh = targetEntry.localOffset;
+    if (dv.getUint32(lh, true) !== 0x04034b50) throw new Error('Cabeçalho ZIP inválido no .docx.');
+    const lhNameLen = dv.getUint16(lh + 26, true);
+    const lhExtraLen = dv.getUint16(lh + 28, true);
+    const dataStart = lh + 30 + lhNameLen + lhExtraLen;
+    const compressed = bytes.subarray(dataStart, dataStart + targetEntry.compSize);
+
+    let xmlText = '';
+    if (targetEntry.method === 0) {
+      xmlText = decoder.decode(compressed);
+    } else if (targetEntry.method === 8) {
+      if (typeof DecompressionStream !== 'function') {
+        throw new Error('Seu navegador é antigo para descompactar .docx automaticamente. Salve o arquivo como PDF ou copie e cole o texto.');
+      }
+      const ds = new DecompressionStream('deflate-raw');
+      const stream = new Blob([compressed]).stream().pipeThrough(ds);
+      xmlText = await new Response(stream).text();
+    } else {
+      throw new Error('Método de compressão ZIP não suportado (' + targetEntry.method + ').');
+    }
+
+    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+    const body = doc.getElementsByTagNameNS('*', 'body')[0] || doc.documentElement;
+    const lines = [];
+
+    function readParagraphText(pNode) {
+      let out = '';
+      const walk = node => {
+        if (!node) return;
+        const ln = node.localName;
+        if (ln === 't') out += node.textContent || '';
+        else if (ln === 'tab') out += ' ';
+        else if (ln === 'br' || ln === 'cr') out += '\n';
+        else {
+          for (let c = node.firstChild; c; c = c.nextSibling) walk(c);
+        }
+      };
+      walk(pNode);
+      return out.replace(/[ \t]+/g, ' ').trim();
+    }
+
+    for (let child = body.firstChild; child; child = child.nextSibling) {
+      if (child.localName === 'p') {
+        const txt = readParagraphText(child);
+        if (txt) lines.push(txt);
+      } else if (child.localName === 'tbl') {
+        const rows = child.getElementsByTagNameNS('*', 'tr');
+        for (let r = 0; r < rows.length; r++) {
+          const cells = rows[r].getElementsByTagNameNS('*', 'tc');
+          const cellTexts = [];
+          for (let c = 0; c < cells.length; c++) {
+            const ps = cells[c].getElementsByTagNameNS('*', 'p');
+            const parts = [];
+            for (let k = 0; k < ps.length; k++) {
+              const t = readParagraphText(ps[k]);
+              if (t) parts.push(t);
+            }
+            if (parts.length) cellTexts.push(parts.join(' · '));
+          }
+          if (cellTexts.length) lines.push(cellTexts.join(' — '));
+        }
+      }
+    }
+    return lines.join('\n');
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
   // 4. IMPORTAÇÃO INTELIGENTE COM IA
   // ═══════════════════════════════════════════════════════════════════════════
   function renderImportar() {
@@ -1094,15 +1421,26 @@
     const mins = st.data.ministries || [];
     const sps = st.data.spaces || [];
 
+    const dupInPrev = st.aiPreview.filter(x => Boolean(x._dupInfo)).length;
+    const newInPrev = st.aiPreview.length - dupInPrev;
+    const selInPrev = st.aiPreview.filter(x => x._selected !== false).length;
+
     const previewTable = st.aiPreview.length ? `
       <div class="panel" style="margin-top:14px">
         <div class="panel-head">
-          <h2><i class="bi bi-table"></i> Prévia de Revisão (${st.aiPreview.length} evento(s) extraídos · ${IBJP.escH(st.aiEngine)})</h2>
+          <h2><i class="bi bi-table"></i> Prévia de Revisão (${st.aiPreview.length} extraído(s) · ${newInPrev} novo(s) · ${dupInPrev} já existente(s) · ${IBJP.escH(st.aiEngine)})</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${dupInPrev > 0 ? `<button class="btn sm" id="btnAiSelectNewOnly"><i class="bi bi-funnel"></i> Só Novos (${newInPrev})</button>` : ''}
             <button class="btn sm" id="btnAiToggleAll">Marcar/Desmarcar Todos</button>
-            <button class="btn pri sm" id="btnAiCommit"><i class="bi bi-cloud-arrow-up"></i> Importar Selecionados para o Calendário</button>
+            <button class="btn pri sm" id="btnAiCommit"><i class="bi bi-cloud-arrow-up"></i> Importar Selecionados (${selInPrev})</button>
           </div>
         </div>
+        ${dupInPrev > 0 ? `<div class="live-check ${newInPrev === 0 ? 'warn' : 'ok'}" style="margin-bottom:10px">
+          <i class="bi bi-shield-check"></i> <strong>Proteção Anti-Remonte ativa:</strong>
+          ${newInPrev === 0
+            ? `todos os <strong>${dupInPrev} evento(s)</strong> deste material já existem no calendário atual e foram <strong>desmarcados automaticamente</strong> para não duplicar.`
+            : `<strong>${dupInPrev} evento(s)</strong> já existem no calendário e foram <strong>desmarcados automaticamente</strong>. Apenas os <strong>${newInPrev} evento(s) novo(s)</strong> ficaram marcados para importação.`}
+        </div>` : ''}
         ${st.aiWarning ? `<div class="live-check warn" style="margin-bottom:10px">${IBJP.escH(st.aiWarning)}</div>` : ''}
         <div class="tbl-wrap">
           <table class="tbl">
@@ -1111,17 +1449,23 @@
             </tr></thead>
             <tbody>
               ${st.aiPreview.map((item, idx) => {
+                const dup = item._dupInfo;
                 const chk = IBJP.checkSingleEventConflict(item, st.data.events, sps, lays, st.data.settings);
-                const badge = chk.level === 'conflict'
-                  ? `<span class="badge bad" title="${IBJP.escH(chk.conflicts.map(c => c.message).join(' | '))}">🔴 Conflito</span>`
-                  : (chk.level === 'attention'
-                    ? `<span class="badge warn" title="${IBJP.escH(chk.attentions.map(a => a.message).join(' | '))}">🟡 Atenção</span>`
-                    : '<span class="badge ok">🟢 Livre</span>');
-                return `<tr>
+                const badge = dup
+                  ? `<span class="badge warn" title="${IBJP.escH(dup.reason + ' · Já cadastrado: ' + dup.title + ' (' + dup.layer + ' · ' + dup.status + ')')}"><i class="bi bi-intersect"></i> Já existe</span>`
+                  : (chk.level === 'conflict'
+                    ? `<span class="badge bad" title="${IBJP.escH(chk.conflicts.map(c => c.message).join(' | '))}">🔴 Conflito</span>`
+                    : (chk.level === 'attention'
+                      ? `<span class="badge warn" title="${IBJP.escH(chk.attentions.map(a => a.message).join(' | '))}">🟡 Atenção</span>`
+                      : '<span class="badge ok">🟢 Novo / Livre</span>'));
+                return `<tr style="${dup ? 'opacity:.65;background:color-mix(in srgb,#F59E0B 7%,transparent)' : ''}">
                   <td><input type="checkbox" data-ai-chk="${idx}" ${item._selected !== false ? 'checked' : ''}></td>
                   <td><input type="date" data-ai-f="${idx}:startDate" value="${IBJP.escH(item.startDate)}" style="width:130px"></td>
                   <td><input type="time" data-ai-f="${idx}:startTime" value="${IBJP.escH(item.startTime || '')}" style="width:94px"></td>
-                  <td><input type="text" data-ai-f="${idx}:title" value="${IBJP.escH(item.title)}" style="min-width:210px;width:100%"></td>
+                  <td>
+                    <input type="text" data-ai-f="${idx}:title" value="${IBJP.escH(item.title)}" style="min-width:210px;width:100%">
+                    ${dup ? `<div style="font-size:10.5px;color:var(--warn-tx);margin-top:2px">↳ Já no calendário: <strong>${IBJP.escH(dup.title)}</strong> (${IBJP.escH(dup.layer)} · ${dup.status === 'Pre-agendado' ? 'Pré-agendado' : 'Confirmado'})</div>` : ''}
+                  </td>
                   <td><select data-ai-f="${idx}:layer">${lays.map(l => `<option value="${IBJP.escH(l.id)}" ${item.layer === l.id ? 'selected' : ''}>${IBJP.escH(l.short)}</option>`).join('')}</select></td>
                   <td><select data-ai-f="${idx}:ministryId">${mins.map(m => `<option value="${IBJP.escH(m.id)}" ${item.ministryId === m.id ? 'selected' : ''}>${IBJP.escH(m.name)}</option>`).join('')}</select></td>
                   <td><select data-ai-f="${idx}:spaceId">${sps.map(sp => `<option value="${IBJP.escH(sp.id)}" ${item.spaceId === sp.id ? 'selected' : ''}>${IBJP.escH(sp.name)}</option>`).join('')}</select></td>
@@ -1141,7 +1485,7 @@
     return `
       <div class="panel">
         <div class="panel-head">
-          <h2><i class="bi bi-stars" style="color:var(--brand)"></i> Importar PDF, Cartaz (Foto), Planilha ou Texto de WhatsApp</h2>
+          <h2><i class="bi bi-stars" style="color:var(--brand)"></i> Importar Word (.docx), PDF, Cartaz (Foto), Planilha ou WhatsApp</h2>
           <span class="badge ${geminiOn ? 'ok' : 'warn'}">${geminiOn ? 'Gemini API ativa no servidor' : 'Modo Local (configure Gemini API em Configurações para PDF/Fotos)'}</span>
         </div>
 
@@ -1150,8 +1494,8 @@
             <div class="dropzone" id="aiDrop">
               <i class="bi bi-cloud-upload"></i>
               <strong>Clique ou arraste um arquivo aqui</strong>
-              <div style="font-size:11.5px;color:var(--mut);margin-top:3px">PDF (ABREJUND/CBESP/OPBB), Foto de Cartaz (PNG/JPG) ou CSV/TXT</div>
-              <input id="aiFile" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt" style="display:none">
+              <div style="font-size:11.5px;color:var(--mut);margin-top:3px">Word (<strong>.docx</strong>), PDF (ABREJUND/CBESP/OPBB), Foto de Cartaz (PNG/JPG) ou CSV/TXT</div>
+              <input id="aiFile" type="file" accept=".docx,.pdf,.png,.jpg,.jpeg,.webp,.csv,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf,image/*" style="display:none">
               <div id="aiFileBadge" style="margin-top:8px;font-weight:600;color:var(--brand)">${st.aiFileName ? `📎 ${IBJP.escH(st.aiFileName)}` : ''}</div>
             </div>
             <div class="form-grid" style="margin-top:12px">
@@ -1171,7 +1515,7 @@
             <textarea id="aiText" rows="8" placeholder="Exemplo:
 Dia 15/03/2027 - Sábado - Congresso de Jovens ABREJUND às 19:00h na PIB Jundiaí
 De 21 a 23/05/2027 - Acampamento de Missões Estaduais em Sumaré
-Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
+Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiText || '')}</textarea>
           </div>
         </div>
 
@@ -2302,6 +2646,8 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
     });
     root.querySelectorAll('[data-go]').forEach(el => el.onclick = () => goPage(el.dataset.go));
     if ($('btnDashNew')) $('btnDashNew').onclick = () => openEventModal();
+    if ($('btnDashCleanDups')) $('btnDashCleanDups').onclick = () => openDuplicatesManagerModal('dups');
+    if ($('btnCalDups')) $('btnCalDups').onclick = () => openDuplicatesManagerModal();
 
     // Ações rápidas de evento
     root.querySelectorAll('[data-edit-ev]').forEach(el => el.onclick = e => {
@@ -2439,56 +2785,147 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
       drop.ondragleave = () => drop.classList.remove('drag');
       drop.ondrop = e => { e.preventDefault(); drop.classList.remove('drag'); handleAiFile(e.dataTransfer.files[0]); };
       fileInp.onchange = e => handleAiFile(e.target.files[0]);
+      if ($('aiText')) $('aiText').oninput = e => { st.aiText = e.target.value; };
 
-      function handleAiFile(f) {
+      function guessMimeByExt(name, fallbackType) {
+        if (/\.pdf$/i.test(name)) return 'application/pdf';
+        if (/\.png$/i.test(name)) return 'image/png';
+        if (/\.jpe?g$/i.test(name)) return 'image/jpeg';
+        if (/\.webp$/i.test(name)) return 'image/webp';
+        return fallbackType || 'application/octet-stream';
+      }
+
+      async function handleAiFile(f) {
         if (!f) return;
-        st.aiFileName = f.name;
-        $('aiFileBadge').textContent = '📎 ' + f.name;
-        if (/\.(csv|txt)$/i.test(f.name)) {
-          const rd = new FileReader();
-          rd.onload = () => { $('aiText').value = rd.result; st.aiFileBase64 = ''; st.aiFileMime = ''; };
-          rd.readAsText(f, 'utf-8');
-        } else {
+        const name = f.name || '';
+        if (/\.doc$/i.test(name)) {
+          st.aiFileName = ''; st.aiFileBase64 = ''; st.aiFileMime = '';
+          $('aiFileBadge').textContent = '';
+          IBJP.toast('Arquivo .doc (Word antigo) não é suportado diretamente. No Word, salve como ".docx" ou "PDF", ou copie e cole o texto ao lado.', 'warn', { duration: 7500 });
+          return;
+        }
+        if (/\.docx$/i.test(name)) {
+          st.aiFileName = name;
+          st.aiFileBase64 = '';
+          st.aiFileMime = '';
+          $('aiFileBadge').textContent = '⏳ Lendo documento Word (.docx)...';
+          try {
+            const extracted = await extractDocxTextFromFile(f);
+            if (!extracted || !extracted.trim()) {
+              throw new Error('O documento Word parece estar vazio ou contém apenas imagens.');
+            }
+            st.aiText = extracted;
+            $('aiText').value = extracted;
+            const lineCnt = extracted.split(/\r?\n/).filter(Boolean).length;
+            $('aiFileBadge').textContent = `📄 ${name} (${lineCnt} linhas lidas com sucesso!)`;
+            IBJP.toast(`Documento Word lido (${lineCnt} linhas)! Clique em "Analisar e Extrair Eventos".`, 'ok');
+          } catch (err) {
+            st.aiFileName = '';
+            $('aiFileBadge').textContent = '';
+            IBJP.toast('Erro ao ler .docx: ' + (err.message || err), 'bad', { duration: 6500 });
+          }
+          return;
+        }
+        if (/\.(csv|txt)$/i.test(name)) {
+          st.aiFileName = name;
+          $('aiFileBadge').textContent = '📎 ' + name;
           const rd = new FileReader();
           rd.onload = () => {
-            const parts = String(rd.result).split(',');
-            st.aiFileBase64 = parts[1] || '';
-            st.aiFileMime = f.type || 'application/pdf';
+            st.aiText = String(rd.result || '');
+            $('aiText').value = st.aiText;
+            st.aiFileBase64 = ''; st.aiFileMime = '';
           };
-          rd.readAsDataURL(f);
+          rd.readAsText(f, 'utf-8');
+          return;
         }
+        if (!/\.(pdf|png|jpe?g|webp)$/i.test(name)) {
+          IBJP.toast('Formato não suportado. Envie Word (.docx), PDF, imagem (PNG/JPG/WebP), CSV ou TXT.', 'warn', { duration: 6000 });
+          return;
+        }
+        st.aiFileName = name;
+        $('aiFileBadge').textContent = '📎 ' + name;
+        const rd = new FileReader();
+        rd.onload = () => {
+          const parts = String(rd.result).split(',');
+          st.aiFileBase64 = parts[1] || '';
+          st.aiFileMime = guessMimeByExt(name, f.type);
+        };
+        rd.readAsDataURL(f);
       }
 
       $('btnAiSample').onclick = () => {
-        $('aiText').value = [
+        st.aiText = [
           'Dia 06/02/2027 - Sábado - Congresso Regional de Louvor ABREJUND às 19:00h na PIB Jundiaí',
           'Dia 13/02/2027 - Sábado - Ensaio Especial Coral IBJP às 20:00h no Salão Social',
           'De 18 a 20/06/2027 - Retiro da Juventude IBJP na Chácara'
         ].join('\n');
+        $('aiText').value = st.aiText;
       };
 
+      function refreshPreviewDuplicates() {
+        const baseEvents = (st.data && st.data.events) || [];
+        const seenBatch = [];
+        st.aiPreview.forEach(item => {
+          const dupExisting = IBJP.checkDuplicateEvent(item, baseEvents);
+          const dupInBatch = !dupExisting ? IBJP.checkDuplicateEvent(item, seenBatch) : null;
+          const hit = dupExisting || dupInBatch;
+          if (hit) {
+            item._dupInfo = {
+              title: hit.existing.title,
+              date: hit.existing.startDate,
+              layer: dupInBatch ? 'Mesmo arquivo' : st.lookup.layer(hit.existing.layer).short,
+              status: dupInBatch ? 'Repetido no lote' : hit.existing.status,
+              reason: hit.reason
+            };
+          } else {
+            item._dupInfo = null;
+            seenBatch.push(item);
+          }
+        });
+      }
+
       $('btnAiRun').onclick = async () => {
+        const textVal = $('aiText').value;
+        st.aiText = textVal;
+        if (!textVal.trim() && !st.aiFileBase64) {
+          return IBJP.toast('Envie um arquivo (.docx, PDF, imagem, CSV/TXT) ou cole um texto antes de analisar.', 'warn');
+        }
         const btn = $('btnAiRun');
         btn.disabled = true; btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Analisando...';
         try {
           const r = await IBJP.apiPost('ai_extract', {
-            text: $('aiText').value,
+            text: textVal,
             fileBase64: st.aiFileBase64,
             mimeType: st.aiFileMime,
             defaultLayer: $('aiDefLayer').value,
             defaultYear: Number($('aiDefYear').value) || 2027
           });
-          st.aiPreview = (r.events || []).map(x => Object.assign({ _selected: true }, x));
+          st.aiPreview = (r.events || []).map(x => Object.assign({ _selected: true, _dupInfo: null }, x));
+          refreshPreviewDuplicates();
+          // Desmarca duplicados automaticamente para nunca remontar o calendário!
+          st.aiPreview.forEach(item => { if (item._dupInfo) item._selected = false; });
           st.aiWarning = r.warning || '';
           st.aiEngine = r.engine || 'IA';
+          const dupN = st.aiPreview.filter(x => x._dupInfo).length;
+          const newN = st.aiPreview.length - dupN;
           renderPage();
-          IBJP.toast(`${st.aiPreview.length} evento(s) prontos para revisão!`);
+          if (dupN > 0) {
+            IBJP.toast(`${st.aiPreview.length} extraído(s): ${newN} novo(s) marcado(s) e ${dupN} já existente(s) desmarcado(s) automaticamente!`, newN ? 'ok' : 'warn', { duration: 6000 });
+          } else {
+            IBJP.toast(`${st.aiPreview.length} evento(s) prontos para revisão!`);
+          }
         } catch (err) {
           IBJP.toast(err.message, 'bad');
           btn.disabled = false; btn.innerHTML = '<i class="bi bi-stars"></i> Analisar e Extrair Eventos';
         }
       };
 
+      if ($('btnAiSelectNewOnly')) {
+        $('btnAiSelectNewOnly').onclick = () => {
+          st.aiPreview.forEach(x => { x._selected = !x._dupInfo; });
+          renderPage();
+        };
+      }
       if ($('btnAiToggleAll')) {
         $('btnAiToggleAll').onclick = () => {
           const anyUn = st.aiPreview.some(x => x._selected === false);
@@ -2496,23 +2933,50 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo"></textarea>
           renderPage();
         };
       }
-      root.querySelectorAll('[data-ai-chk]').forEach(el => el.onchange = () => { st.aiPreview[+el.dataset.aiChk]._selected = el.checked; });
+      root.querySelectorAll('[data-ai-chk]').forEach(el => el.onchange = () => {
+        st.aiPreview[+el.dataset.aiChk]._selected = el.checked;
+        const btnC = $('btnAiCommit');
+        if (btnC) btnC.innerHTML = `<i class="bi bi-cloud-arrow-up"></i> Importar Selecionados (${st.aiPreview.filter(x => x._selected !== false).length})`;
+      });
       root.querySelectorAll('[data-ai-f]').forEach(el => el.onchange = () => {
         const [i, f] = el.dataset.aiF.split(':');
         st.aiPreview[+i][f] = el.value;
         if (f === 'startTime') st.aiPreview[+i].allDay = !el.value;
         if (f === 'startDate' && (!st.aiPreview[+i].endDate || st.aiPreview[+i].endDate < el.value)) st.aiPreview[+i].endDate = el.value;
+        if (f === 'title' || f === 'startDate' || f === 'layer' || f === 'ministryId') refreshPreviewDuplicates();
         renderPage();
       });
       if ($('btnAiCommit')) {
         $('btnAiCommit').onclick = async () => {
           const selected = st.aiPreview.filter(x => x._selected !== false);
-          if (!selected.length) return IBJP.toast('Selecione pelo menos um evento.', 'warn');
+          if (!selected.length) return IBJP.toast('Nenhum evento selecionado para importar.', 'warn');
+          const dupSel = selected.filter(x => x._dupInfo).length;
+          if (dupSel > 0) {
+            if (!confirm(`Atenção: ${dupSel} evento(s) selecionado(s) parecem já existir no calendário atual.\n\nDeseja importar mesmo assim? (Recomendado: clique em Cancelar e use o botão "Só Novos")`)) {
+              return;
+            }
+          }
+          const cleanEvents = selected.map(x => {
+            const copy = Object.assign({}, x);
+            delete copy._selected;
+            delete copy._dupInfo;
+            return copy;
+          });
           try {
-            const res = await IBJP.apiPost('save_events', { events: selected, source: 'ia' });
-            st.aiPreview = []; st.aiFileBase64 = ''; st.aiFileName = '';
+            const res = await IBJP.apiPost('save_events', {
+              events: cleanEvents,
+              source: 'ia',
+              skipDuplicates: dupSel === 0
+            });
+            st.aiPreview = []; st.aiFileBase64 = ''; st.aiFileName = ''; st.aiText = '';
             applyAppData(res);
-            IBJP.toast(`${selected.length} evento(s) importados para o calendário!`);
+            const savedN = res.savedCount != null ? res.savedCount : cleanEvents.length;
+            const skipN = res.skippedDuplicates || 0;
+            IBJP.toast(
+              skipN > 0
+                ? `${savedN} evento(s) importado(s)! (${skipN} duplicado(s) ignorado(s) pelo servidor)`
+                : `${savedN} evento(s) importado(s) para o calendário!`
+            );
             goPage('calendario');
           } catch (err) { IBJP.toast(err.message, 'bad'); }
         };
