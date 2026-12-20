@@ -1427,6 +1427,8 @@
     const mins = st.data.ministries || [];
     const sps = st.data.spaces || [];
 
+    const activeOrgSlug = ((st.data && st.data.orgSlug) || IBJP.getOrgSlug()).toLowerCase();
+    const isCbespOrg = activeOrgSlug === 'cbesp';
     const dupInPrev = st.aiPreview.filter(x => Boolean(x._dupInfo)).length;
     const newInPrev = st.aiPreview.length - dupInPrev;
     const selInPrev = st.aiPreview.filter(x => x._selected !== false).length;
@@ -1435,12 +1437,19 @@
       <div class="panel" style="margin-top:14px">
         <div class="panel-head">
           <h2><i class="bi bi-table"></i> Prévia de Revisão (${st.aiPreview.length} extraído(s) · ${newInPrev} novo(s) · ${dupInPrev} já existente(s) · ${IBJP.escH(st.aiEngine)})</h2>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            ${isAdmin() ? `<button class="btn ok sm" id="btnAiConfirmAll" title="Mudar status de todos na prévia para Confirmado"><i class="bi bi-check2-all"></i> Confirmar Todos</button>` : ''}
             ${dupInPrev > 0 ? `<button class="btn sm" id="btnAiSelectNewOnly"><i class="bi bi-funnel"></i> Só Novos (${newInPrev})</button>` : ''}
             <button class="btn sm" id="btnAiToggleAll">Marcar/Desmarcar Todos</button>
             <button class="btn pri sm" id="btnAiCommit"><i class="bi bi-cloud-arrow-up"></i> Importar Selecionados (${selInPrev})</button>
           </div>
         </div>
+        ${isCbespOrg ? `<div class="live-check ok" style="margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;margin:0;font-weight:600">
+            <input type="checkbox" id="chkAiShareHub" checked style="width:auto;margin:0">
+            <span><i class="bi bi-broadcast"></i> Distribuir os eventos importados (CBESP / CBB) nos feeds de todas as igrejas e da ABREJUND automaticamente</span>
+          </label>
+        </div>` : ''}
         ${dupInPrev > 0 ? `<div class="live-check ${newInPrev === 0 ? 'warn' : 'ok'}" style="margin-bottom:10px">
           <i class="bi bi-shield-check"></i> <strong>Proteção Anti-Remonte ativa:</strong>
           ${newInPrev === 0
@@ -2906,7 +2915,8 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
             defaultLayer: $('aiDefLayer').value,
             defaultYear: Number($('aiDefYear').value) || 2027
           });
-          st.aiPreview = (r.events || []).map(x => Object.assign({ _selected: true, _dupInfo: null }, x));
+          const curSlugAi = ((st.data && st.data.orgSlug) || IBJP.getOrgSlug()).toLowerCase();
+          st.aiPreview = (r.events || []).map(x => Object.assign({ _selected: true, _dupInfo: null }, x, (curSlugAi === 'cbesp' && isAdmin()) ? { status: 'Confirmado' } : {}));
           refreshPreviewDuplicates();
           // Desmarca duplicados automaticamente para nunca remontar o calendário!
           st.aiPreview.forEach(item => { if (item._dupInfo) item._selected = false; });
@@ -2926,6 +2936,12 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
         }
       };
 
+      if ($('btnAiConfirmAll')) {
+        $('btnAiConfirmAll').onclick = () => {
+          st.aiPreview.forEach(x => { x.status = 'Confirmado'; });
+          renderPage();
+        };
+      }
       if ($('btnAiSelectNewOnly')) {
         $('btnAiSelectNewOnly').onclick = () => {
           st.aiPreview.forEach(x => { x._selected = !x._dupInfo; });
@@ -2962,10 +2978,12 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
               return;
             }
           }
+          const shareHubAll = Boolean($('chkAiShareHub') && $('chkAiShareHub').checked);
           const cleanEvents = selected.map(x => {
             const copy = Object.assign({}, x);
             delete copy._selected;
             delete copy._dupInfo;
+            if (shareHubAll) copy.shareRegional = true;
             return copy;
           });
           try {
@@ -2978,10 +2996,11 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
             applyAppData(res);
             const savedN = res.savedCount != null ? res.savedCount : cleanEvents.length;
             const skipN = res.skippedDuplicates || 0;
+            const propNote = res.propagatedOrgs > 0 ? ` · Propagado p/ ${res.propagatedOrgs} org(s) do Hub!` : '';
             IBJP.toast(
-              skipN > 0
-                ? `${savedN} evento(s) importado(s)! (${skipN} duplicado(s) ignorado(s) pelo servidor)`
-                : `${savedN} evento(s) importado(s) para o calendário!`
+              (skipN > 0
+                ? `${savedN} evento(s) importado(s)! (${skipN} duplicado(s) ignorado(s))`
+                : `${savedN} evento(s) importado(s) para o calendário!`) + propNote
             );
             goPage('calendario');
           } catch (err) { IBJP.toast(err.message, 'bad'); }
