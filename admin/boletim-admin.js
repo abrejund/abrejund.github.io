@@ -382,6 +382,16 @@
           <input type="text" id="bcAff" value="${esc(cfg.affiliation || '')}" placeholder="Ex.: Filiada à Convenção Batista Brasileira e organizada em 05/05/2001.">
         </div>
 
+        <div class="f-group full">
+          <label>Preencher Tema &amp; Divisa oficial (opcional — ou digite o tema próprio da igreja abaixo)</label>
+          <select id="bcThemePreset">
+            <option value="">— Escolher modelo denominacional (CBESP / CBB) —</option>
+            <option value="cbesp2026">CBESP 2026 — Cooperação pela Fé (Filipenses 2.2)</option>
+            <option value="cbb2026">CBB 2026 — Somos Um (João 17.11)</option>
+            <option value="cbb2027">CBB 2027 — Somos Um — Na excelência da cooperação (1 Coríntios 3.9)</option>
+          </select>
+        </div>
+
         <div class="f-group">
           <label class="chk-lbl"><input type="checkbox" id="bcShowTheme" ${cfg.showThemeMotto !== false ? 'checked' : ''}> <span>Tema do Ano</span></label>
           <input type="text" id="bcYearTheme" value="${esc(cfg.yearTheme || '')}" placeholder="Ex.: COOPERAÇÃO PELA FÉ">
@@ -440,6 +450,23 @@
     `);
 
     document.getElementById('btnCancelBolCfg').onclick = ctx.closeModal;
+    const selPreset = document.getElementById('bcThemePreset');
+    if (selPreset) {
+      const PRESETS = {
+        cbesp2026: { theme: 'COOPERAÇÃO PELA FÉ', motto: 'Tenham o mesmo modo de pensar, o mesmo amor, um só espírito e uma só atitude.', ref: 'Filipenses 2.2' },
+        cbb2026: { theme: 'SOMOS UM', motto: '...para que sejam um, assim como somos um.', ref: 'João 17.11 (NAA)' },
+        cbb2027: { theme: 'SOMOS UM — NA EXCELÊNCIA DA COOPERAÇÃO', motto: 'Porque nós somos cooperadores de Deus; vós sois lavoura de Deus e edifício de Deus.', ref: '1 Coríntios 3.9' }
+      };
+      selPreset.onchange = () => {
+        const p = PRESETS[selPreset.value];
+        if (!p) return;
+        document.getElementById('bcShowTheme').checked = true;
+        document.getElementById('bcYearTheme').value = p.theme;
+        document.getElementById('bcMotto').value = p.motto;
+        document.getElementById('bcMottoRef').value = p.ref;
+        IBJP.toast('Tema e Divisa preenchidos! Você pode editar livremente antes de salvar.');
+      };
+    }
     document.getElementById('bolCfgForm').onsubmit = async (e) => {
       e.preventDefault();
       const parseCsv = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);

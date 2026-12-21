@@ -671,7 +671,7 @@
       <div class="topo-dir">
         <div id="statusChip" class="status-chip"><span class="dot"></span><span id="statusTxt">Carregando agenda...</span></div>
         <button id="btnHubOrgs" class="topo-btn" style="display:none" title="Trocar de igreja, associação ou ordem"><i class="bi bi-building"></i> Igrejas &amp; Agendas</button>
-        <a id="btnBoletimPub" class="topo-btn" href="boletim/" style="display:none" title="Ler ou imprimir o Boletim Mensal da igreja"><i class="bi bi-newspaper"></i> Boletim</a>
+        <a id="btnBoletimPub" class="topo-btn" href="boletim/" style="display:none;background:rgba(255,255,255,.24);border-color:rgba(255,255,255,.45)" title="Ler ou imprimir o Boletim Mensal da igreja"><i class="bi bi-newspaper"></i> Boletim do Mês</a>
         <button id="btnTemaPub" class="topo-btn" title="Alternar claro/escuro"><i class="bi bi-circle-half"></i></button>
         <button id="btnZapSemana" class="topo-btn" title="Compartilhar programação da semana no WhatsApp"><i class="bi bi-whatsapp"></i> Semana</button>
         <a id="btnAdminLock" class="topo-btn" href="admin/" title="Área da Liderança (Login)" aria-label="Área da Liderança" style="opacity:.82;padding:6px 9px"><i class="bi bi-lock-fill"></i></a>
@@ -994,6 +994,24 @@
       const futuros = list.filter(e => e.startDate > end30).slice(0, 6);
 
       const dFmt = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+      const rawBols = (Array.isArray(state.data.bulletins) && state.data.bulletins.length)
+        ? state.data.bulletins
+        : (Array.isArray(s.bulletins) ? s.bulletins : []);
+      const latestBol = (!(s.bulletinConfig && s.bulletinConfig.enabled === false))
+        ? rawBols.filter(b => b && b.status === 'publicado').sort((a, b) => String(b.ym || '').localeCompare(String(a.ym || '')))[0]
+        : null;
+      const bolBannerHtml = latestBol ? `
+        <a href="${IBJP.escH(IBJP.withOrg('boletim/?mes=' + encodeURIComponent(latestBol.ym), state.data.orgSlug || ORG_SLUG))}" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:var(--card);border:1.5px solid color-mix(in srgb, var(--brand) 38%, var(--borda));border-left:5px solid var(--brand);border-radius:14px;padding:12px 15px;margin-bottom:16px;text-decoration:none;color:var(--txt);box-shadow:0 4px 14px rgba(15,23,42,.05)">
+          <div style="display:flex;align-items:center;gap:11px;min-width:0">
+            <span style="width:38px;height:38px;border-radius:11px;background:color-mix(in srgb, var(--brand) 12%, #fff);color:var(--brand);display:grid;place-items:center;font-size:18px;flex:none"><i class="bi bi-newspaper"></i></span>
+            <div style="min-width:0">
+              <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--brand)">Boletim Mensal da Igreja</div>
+              <div style="font-size:14px;font-weight:700;color:var(--txt)">${IBJP.escH(latestBol.monthTitle || ('Boletim ' + latestBol.ym))}${latestBol.monthTheme ? ' · ' + IBJP.escH(latestBol.monthTheme) : ''}</div>
+            </div>
+          </div>
+          <span class="btn pri sm" style="pointer-events:none"><i class="bi bi-book-half"></i> Ler / Imprimir Boletim</span>
+        </a>
+      ` : '';
 
       return `
         <div class="hero">
@@ -1011,6 +1029,7 @@
             <div class="hkpi"><b>${list.length}</b><span>No filtro atual</span></div>
           </div>
         </div>
+        ${bolBannerHtml}
 
         <div class="sec-tit"><i class="bi bi-calendar-check"></i> Hoje <span class="qtd">${hojeList.length}</span></div>
         ${hojeList.length ? `<div class="cards">${hojeList.map(e => renderEventCard(e, true)).join('')}</div>` : '<div class="tema-banner"><span>Nenhum evento especial agendado para hoje. Confira os próximos dias abaixo!</span></div>'}
