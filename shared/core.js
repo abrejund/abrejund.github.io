@@ -613,25 +613,29 @@
   }
 
   let _pwaManifestBlobUrl = null;
-  function applyDynamicPWA(settings, slug) {
+  function applyDynamicPWA(settings, slug, opts) {
     if (!settings) return;
+    const o = opts || {};
+    const subpath = String(o.subpath || '');
+    const namePrefix = o.namePrefix != null ? String(o.namePrefix) : '';
     const orgSlug = (slug || getOrgSlug()).toLowerCase();
     const shortName = settings.shortName || orgSlug.toUpperCase();
     const fullName = settings.churchName || `Calendário ${shortName}`;
     const themeColor = settings.primaryColor || '#1D4ED8';
-    const startUrl = buildOrgUrl('', orgSlug);
-    const scopeUrl = buildOrgUrl('', getDefaultOrgSlug()).split('?')[0];
+    const startUrl = buildOrgUrl(subpath, orgSlug);
+    const scopeUrl = buildOrgUrl(subpath, getDefaultOrgSlug()).split('?')[0];
+    const rootUrl = buildOrgUrl('', getDefaultOrgSlug()).split('?')[0];
 
     let icon512 = '';
     if (settings.logoSquare) {
       try {
-        const cleanLogo = String(settings.logoSquare).replace(/^\.\.\//, '');
-        icon512 = new URL(cleanLogo, scopeUrl).href;
+        const raw = String(settings.logoSquare);
+        icon512 = /^(https?:|data:)/i.test(raw) ? raw : new URL(raw.replace(/^\.\.\//, ''), rootUrl).href;
       } catch {
         icon512 = '';
       }
     }
-    if (!icon512) icon512 = makeMonogramIconDataUrl(shortName, themeColor, 512);
+    if (!icon512) icon512 = makeMonogramIconDataUrl((namePrefix ? 'ADM ' : '') + shortName, themeColor, 512);
 
     // Atualiza meta tags para Android e iPhone (Safari)
     const setMeta = (name, val) => {
@@ -640,7 +644,7 @@
       el.content = val;
     };
     setMeta('theme-color', themeColor);
-    setMeta('apple-mobile-web-app-title', shortName);
+    setMeta('apple-mobile-web-app-title', namePrefix ? `${namePrefix}${shortName}` : shortName);
 
     if (icon512) {
       let appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
@@ -653,14 +657,16 @@
     try {
       const manifest = {
         id: startUrl,
-        name: `Calendário ${shortName} — ${fullName}`,
-        short_name: `Agenda ${shortName}`,
-        description: `Calendário Ministerial e Programação Oficial — ${fullName}`,
+        name: namePrefix ? `${namePrefix}${shortName} — ${fullName}` : `Calendário ${shortName} — ${fullName}`,
+        short_name: namePrefix ? `${namePrefix}${shortName}` : `Agenda ${shortName}`,
+        description: namePrefix
+          ? `Painel Administrativo e Gestão Ministerial — ${fullName}`
+          : `Calendário Ministerial e Programação Oficial — ${fullName}`,
         start_url: startUrl,
         scope: scopeUrl,
         display: 'standalone',
-        orientation: 'portrait-primary',
-        background_color: '#F5F7FA',
+        orientation: 'any',
+        background_color: namePrefix ? '#0F172A' : '#F5F7FA',
         theme_color: themeColor,
         lang: 'pt-BR',
         icons: icon512 ? [
@@ -871,13 +877,29 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
   }
 
-  // ── IMPRESSÃO / PDF (A4 Paisagem para mural/reunião OU Vertical Mobile para WhatsApp) ──
+  // ── IMPRESSÃO / PDF (A4 Paisagem para mural/reunião OU A4 Retrato Cartões para Celular/WhatsApp) ──
   function printCalendarPDF(events, settings, lookup, mode, filterLabel) {
     const church = (settings && settings.churchName) || 'Igreja Batista no Jardim Paulista';
     const short = (settings && settings.shortName) || 'IBJP';
     const pri = (settings && settings.primaryColor) || '#8B1E1A';
-    const dark = (settings && settings.primaryDark) || '#58100E';
-    const logoSrc = new URL((settings && settings.logoDark) || '../assets/logo-escuro.png', window.location.href).href;
+    const dark = (settings && settings.primaryDark) || darkenHex(pri, 0.36);
+    const acc = (settings && settings.accentColor) || '#DF5A2B';
+
+    // Resolve logo sempre a partir da raiz do site (evita 404 quando aberto de /admin/!)
+    const siteRoot = buildOrgUrl('', getDefaultOrgSlug()).split('?')[0];
+    const rawLogo = (settings && (settings.logoLight || settings.logoSquare || settings.logoDark)) || '';
+    let logoSrc = '';
+    if (rawLogo) {
+      try {
+        logoSrc = /^(https?:|data:)/i.test(rawLogo)
+          ? rawLogo
+          : new URL(String(rawLogo).replace(/^\.\.\//, '').replace(/^\.\//, ''), siteRoot).href;
+      } catch (_) {
+        logoSrc = '';
+      }
+    }
+    const pubLink = getPublicUrl(settings, getOrgSlug());
+
     const sorted = (events || []).slice().sort((a, b) => (a.startDate + (a.startTime || '')).localeCompare(b.startDate + (b.startTime || '')));
 
     // Agrupa por Mês/Ano
@@ -890,8 +912,11 @@
 
     const isMobile = mode === 'mobile';
     const pageRule = isMobile
-      ? '@page { size: 108mm 192mm; margin: 6mm; }'
-      : '@page { size: A4 landscape; margin: 10mm; }';
+      ? '@page { size: A4 portrait; margin: 10mm 12mm 12mm 12mm; }'
+      : '@page { size: A4 landscape; margin: 10mm 11mm 11mm 11mm; }';
+
+    const filterParts = String(filterLabel || 'Todos os eventos').split(' · ').filter(Boolean);
+    const filterChipsHtml = filterParts.map(p => `<span class="flt-chip">${escH(p)}</span>`).join('');
 
     const sectionsHtml = [...byMonth.entries()].map(([ym, list]) => {
       const [y, m] = ym.split('-').map(Number);
@@ -899,18 +924,33 @@
       if (isMobile) {
         return `<section class="m-sec">
           <div class="m-head">
-            <h2>${MESES[m - 1]} ${y}</h2>
-            ${theme ? `<p>${escH(theme)}</p>` : ''}
+            <div>
+              <h2>${MESES[m - 1]} de ${y}</h2>
+              ${theme ? `<p>${escH(theme)}</p>` : ''}
+            </div>
+            <span class="m-cnt">${list.length} evento${list.length === 1 ? '' : 's'}</span>
           </div>
           ${list.map(ev => {
             const col = lookup.eventColor(ev);
             const lay = lookup.layer(ev.layer);
             const min = lookup.ministry(ev.ministryId);
+            const hasEnd = ev.endDate && ev.endDate !== ev.startDate;
             return `<div class="m-card" style="border-left-color:${col}">
-              <div class="m-dt"><b>${ev.startDate.slice(8, 10)}</b><span>${DIAS_CURTO[weekday(ev.startDate)]}</span></div>
+              <div class="m-dt" style="border-top:3px solid ${col}">
+                <b>${ev.startDate.slice(8, 10)}</b>
+                <span>${DIAS_CURTO[weekday(ev.startDate)]}</span>
+                ${hasEnd ? `<small>até ${fmtDateBR(ev.endDate).slice(0, 5)}</small>` : ''}
+              </div>
               <div class="m-info">
-                <div class="m-tit">${escH(ev.title)} ${ev.status === 'Pre-agendado' ? '<em class="pend">Pré-agendado</em>' : ''}</div>
-                <div class="m-meta">${escH(fmtTimeRange(ev))} · ${escH(min.name)} · ${escH(lookup.eventLocation(ev))} ${!lookup.isPrimaryLayer(ev.layer) ? `· <b>${escH(lay.short)}</b>` : ''}</div>
+                <div class="m-tit">
+                  ${escH(ev.title)}
+                  ${ev.status === 'Pre-agendado' ? '<em class="pend">Pré-agendado</em>' : ''}
+                  ${!lookup.isPrimaryLayer(ev.layer) ? `<span class="pill" style="background:${lay.color};margin-left:5px">${escH(lay.short)}</span>` : ''}
+                </div>
+                <div class="m-meta">
+                  <b>${escH(fmtTimeRange(ev))}</b> · <span class="dot" style="background:${col}"></span>${escH(min.name)} · ${escH(lookup.eventLocation(ev))}
+                </div>
+                ${ev.description ? `<div class="m-desc">${escH(ev.description)}</div>` : ''}
               </div>
             </div>`;
           }).join('')}
@@ -920,28 +960,39 @@
       return `<section class="a4-sec">
         <div class="a4-mhead">
           <h2>${MESES[m - 1]} de ${y}</h2>
-          ${theme ? `<span>${escH(theme)}</span>` : ''}
-          <b>${list.length} evento(s)</b>
+          ${theme ? `<span class="a4-theme">${escH(theme)}</span>` : ''}
+          <b>${list.length} evento${list.length === 1 ? '' : 's'}</b>
         </div>
         <table>
           <thead><tr>
-            <th style="width:92px">Data</th><th style="width:96px">Horário</th><th>Evento</th>
-            <th style="width:110px">Origem</th><th style="width:160px">Ministério</th>
-            <th style="width:165px">Espaço / Local</th><th style="width:95px">Status</th>
+            <th style="width:96px">Data</th>
+            <th style="width:94px">Horário</th>
+            <th>Evento / Programação</th>
+            <th style="width:96px">Origem</th>
+            <th style="width:155px">Ministério</th>
+            <th style="width:165px">Espaço / Local</th>
+            <th style="width:94px">Status</th>
           </tr></thead>
           <tbody>
             ${list.map(ev => {
               const col = lookup.eventColor(ev);
               const lay = lookup.layer(ev.layer);
               const min = lookup.ministry(ev.ministryId);
+              const hasEnd = ev.endDate && ev.endDate !== ev.startDate;
               return `<tr>
-                <td><b>${fmtDateBR(ev.startDate)}</b><div class="ds">${DIAS_CURTO[weekday(ev.startDate)]}${ev.endDate && ev.endDate !== ev.startDate ? ' → ' + fmtDateBR(ev.endDate).slice(0, 5) : ''}</div></td>
-                <td>${escH(fmtTimeRange(ev))}</td>
-                <td><b>${escH(ev.title)}</b>${ev.description ? `<div class="ds">${escH(ev.description)}</div>` : ''}</td>
+                <td class="td-dt">
+                  <span class="dt-day">${fmtDateBR(ev.startDate).slice(0, 5)}</span>
+                  <div class="ds">${DIAS_CURTO[weekday(ev.startDate)]}${hasEnd ? ' → ' + fmtDateBR(ev.endDate).slice(0, 5) : ''}</div>
+                </td>
+                <td class="td-hr">${escH(fmtTimeRange(ev))}</td>
+                <td>
+                  <div class="ev-t">${escH(ev.title)}</div>
+                  ${ev.description ? `<div class="ds">${escH(ev.description)}</div>` : ''}
+                </td>
                 <td><span class="pill" style="background:${lay.color}">${escH(lay.short)}</span></td>
                 <td><span class="dot" style="background:${col}"></span>${escH(min.name)}</td>
                 <td>${escH(lookup.eventLocation(ev))}</td>
-                <td><span class="st ${ev.status === 'Pre-agendado' ? 'p' : 'c'}">${ev.status === 'Pre-agendado' ? 'Pré-agendado' : ev.status}</span></td>
+                <td><span class="st ${ev.status === 'Pre-agendado' ? 'p' : (ev.status === 'Cancelado' ? 'x' : 'c')}">${ev.status === 'Pre-agendado' ? 'Pré-agendado' : ev.status}</span></td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -954,58 +1005,151 @@
       alert('Permita pop-ups para abrir a visualização de impressão/PDF.');
       return;
     }
+
+    const monoText = short.length <= 6 ? short.toUpperCase() : short.split(/\s+/).map(p => p[0]).join('').slice(0, 4).toUpperCase();
+    const logoHtml = logoSrc
+      ? `<div class="logo-box"><img src="${escH(logoSrc)}" alt="${escH(short)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><span class="logo-mono" style="display:none">${escH(monoText)}</span></div>`
+      : `<div class="logo-box"><span class="logo-mono">${escH(monoText)}</span></div>`;
+
+    const footParts = [
+      settings && settings.regularServices ? settings.regularServices : '',
+      settings && settings.address ? settings.address : (settings && settings.cityState ? settings.cityState : ''),
+      pubLink ? 'Agenda online: ' + pubLink : ''
+    ].filter(Boolean);
+
     w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
       <title>PDF ${isMobile ? 'Celular' : 'A4 Paisagem'} — ${escH(church)}</title>
       <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
       <style>
         ${pageRule}
         *{box-sizing:border-box}
-        body{margin:0;font-family:Poppins,Arial,sans-serif;color:#182230;background:${isMobile ? '#EEF2F6' : '#fff'};font-size:${isMobile ? '11px' : '10.5px'}}
-        .bar-print{position:sticky;top:0;background:#111827;color:#fff;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:10}
-        .bar-print button{background:${pri};color:#fff;border:0;padding:8px 16px;border-radius:8px;font:600 12px Poppins,sans-serif;cursor:pointer}
-        .wrap{max-width:${isMobile ? '420px' : '1120px'};margin:0 auto;background:#fff;padding:${isMobile ? '12px' : '16px'}}
-        .topo{background:linear-gradient(135deg,${dark},${pri});color:#fff;border-radius:14px;padding:${isMobile ? '14px' : '16px 20px'};display:flex;align-items:center;gap:14px;margin-bottom:14px}
-        .topo img{height:${isMobile ? '40px' : '48px'};width:auto;background:rgba(255,255,255,.12);padding:4px;border-radius:8px}
-        .topo h1{margin:0;font-size:${isMobile ? '15px' : '18px'};line-height:1.15}
-        .topo p{margin:3px 0 0;font-size:${isMobile ? '10px' : '11px'};opacity:.88}
-        .a4-sec{margin-bottom:16px;break-inside:avoid-page}
-        .a4-mhead{display:flex;align-items:center;gap:12px;background:#F8FAFC;border-left:4px solid ${pri};padding:6px 10px;border-radius:6px;margin-bottom:6px}
-        .a4-mhead h2{margin:0;font-size:13px;color:${dark}} .a4-mhead span{color:#475467;font-size:10.5px} .a4-mhead b{margin-left:auto;color:${pri}}
-        table{width:100%;border-collapse:collapse}
-        th{background:${dark};color:#fff;text-align:left;padding:6px 8px;font-size:9.5px;text-transform:uppercase;letter-spacing:.04em}
-        td{padding:5px 8px;border-bottom:1px solid #E5E7EB;vertical-align:top}
-        tr:nth-child(even) td{background:#FAFAFB}
-        .ds{font-size:9.5px;color:#667085}
-        .pill{display:inline-block;color:#fff;padding:1px 7px;border-radius:10px;font-size:9.5px;font-weight:600}
+        body{margin:0;font-family:Poppins,Arial,sans-serif;color:#182230;background:#E2E8F0;font-size:${isMobile ? '12px' : '10.5px'};-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .bar-print{position:sticky;top:0;background:#0F172A;color:#fff;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;z-index:20;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+        .bar-print .bp-info{font-size:12.5px;font-weight:500}
+        .bar-print .bp-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+        .bar-print button{border:0;padding:8px 15px;border-radius:8px;font:600 12px Poppins,sans-serif;cursor:pointer}
+        .bar-print .btn-pri{background:${pri};color:#fff}
+        .bar-print .btn-sec{background:#1E293B;color:#E2E8F0;border:1px solid #334155}
+        .notice-editor{display:none;background:#1E293B;color:#F8FAFC;padding:10px 18px;border-bottom:1px solid #334155}
+        .notice-editor.on{display:block}
+        .notice-editor textarea{width:100%;max-width:980px;min-height:62px;border-radius:8px;border:1px solid #475569;background:#0F172A;color:#fff;padding:8px 10px;font:400 12px Poppins,sans-serif}
+        .wrap{max-width:${isMobile ? '620px' : '1120px'};margin:18px auto 30px;background:#fff;padding:${isMobile ? '18px 20px' : '20px 22px'};border-radius:14px;box-shadow:0 12px 36px rgba(15,23,42,.14)}
+
+        /* Cabeçalho institucional */
+        .topo{background:radial-gradient(500px 220px at 96% 0%, ${acc}66, transparent 62%), linear-gradient(135deg,${dark} 0%,${pri} 100%);color:#fff;border-radius:14px;padding:${isMobile ? '14px 16px' : '15px 20px'};display:flex;align-items:center;gap:15px;margin-bottom:14px;break-inside:avoid}
+        .logo-box{background:#fff;border-radius:12px;padding:6px 10px;min-width:${isMobile ? '54px' : '64px'};height:${isMobile ? '50px' : '56px'};display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.22);flex:none}
+        .logo-box img{max-height:${isMobile ? '40px' : '44px'};max-width:${isMobile ? '110px' : '135px'};width:auto;object-fit:contain;display:block}
+        .logo-mono{font-weight:800;font-size:15px;color:${pri};letter-spacing:.03em;align-items:center;justify-content:center}
+        .topo-tx{flex:1;min-width:0}
+        .topo h1{margin:0;font-size:${isMobile ? '16px' : '18.5px'};font-weight:800;line-height:1.18;letter-spacing:-.01em}
+        .topo .sub{margin:3px 0 0;font-size:${isMobile ? '11px' : '11.5px'};opacity:.92}
+        .flt-row{margin-top:7px;display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+        .flt-chip{display:inline-block;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:2px 9px;font-size:10px;font-weight:600}
+        .topo-cnt{text-align:right;flex:none;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);border-radius:10px;padding:6px 12px}
+        .topo-cnt b{display:block;font-size:${isMobile ? '18px' : '21px'};line-height:1.05}
+        .topo-cnt span{font-size:9.5px;text-transform:uppercase;letter-spacing:.05em;opacity:.9}
+
+        /* Caixa opcional de Avisos / Recado Pastoral */
+        .pastor-box{display:none;background:#FFFBEB;border:1.5px solid #FCD34D;border-left:5px solid ${pri};border-radius:11px;padding:10px 14px;margin-bottom:13px;break-inside:avoid}
+        .pastor-box.on{display:block}
+        .pastor-box .pb-tit{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:${dark};margin-bottom:4px}
+        .pastor-box .pb-txt{font-size:${isMobile ? '11.5px' : '11px'};color:#334155;line-height:1.55;white-space:pre-wrap}
+
+        /* A4 Paisagem — Tabela Editorial */
+        .a4-sec{margin-bottom:15px}
+        .a4-mhead{display:flex;align-items:center;gap:12px;background:#F8FAFC;border:1px solid #E2E8F0;border-left:5px solid ${pri};padding:7px 12px;border-radius:8px;margin-bottom:7px;break-after:avoid;break-inside:avoid}
+        .a4-mhead h2{margin:0;font-size:13.5px;font-weight:800;color:${dark}}
+        .a4-theme{color:#475467;font-size:10.5px;font-style:italic}
+        .a4-mhead b{margin-left:auto;color:${pri};font-size:11px}
+        table{width:100%;border-collapse:collapse;border:1px solid #E2E8F0;border-radius:8px;overflow:hidden}
+        thead{display:table-header-group}
+        tr{break-inside:avoid}
+        th{background:${dark};color:#fff;text-align:left;padding:7px 9px;font-size:9.2px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+        td{padding:6px 9px;border-bottom:1px solid #E5E7EB;vertical-align:top;line-height:1.4}
+        tbody tr:nth-child(even) td{background:#F8FAFC}
+        .td-dt .dt-day{font-weight:800;color:${dark};font-size:11px}
+        .td-hr{white-space:nowrap;font-weight:600;color:#334155}
+        .ev-t{font-weight:700;color:#0F172A;font-size:10.8px}
+        .ds{font-size:9.3px;color:#64748B;margin-top:1px}
+        .pill{display:inline-block;color:#fff;padding:2px 8px;border-radius:999px;font-size:9px;font-weight:700;white-space:nowrap}
         .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
-        .st{display:inline-block;padding:1px 7px;border-radius:8px;font-size:9.5px;font-weight:600}
-        .st.c{background:#DCFCE7;color:#14532D} .st.p{background:#FEF3C7;color:#78350F;border:1px dashed #D97706}
-        .m-sec{margin-bottom:14px}
-        .m-head{background:${pri};color:#fff;padding:8px 12px;border-radius:10px;margin-bottom:8px}
-        .m-head h2{margin:0;font-size:13px} .m-head p{margin:2px 0 0;font-size:10px;opacity:.9}
-        .m-card{display:flex;gap:10px;align-items:center;border:1px solid #E5E7EB;border-left:4px solid ${pri};border-radius:10px;padding:7px 9px;margin-bottom:6px;break-inside:avoid}
-        .m-dt{width:34px;text-align:center;flex:none;background:#F8FAFC;border-radius:8px;padding:3px 0}
-        .m-dt b{display:block;font-size:14px;line-height:1.1;color:${dark}} .m-dt span{font-size:8.5px;text-transform:uppercase;color:#667085}
-        .m-tit{font-weight:700;font-size:11.5px} .m-meta{font-size:9.5px;color:#475467;margin-top:2px}
-        .pend{font-style:normal;background:#FEF3C7;color:#92400E;padding:0 5px;border-radius:6px;font-size:9px;margin-left:4px}
-        .rod{text-align:center;font-size:9.5px;color:#667085;margin-top:14px;padding-top:8px;border-top:1px solid #E5E7EB}
-        @media print { .bar-print{display:none!important} body{background:#fff} .wrap{padding:0;max-width:none} }
+        .st{display:inline-block;padding:2px 8px;border-radius:999px;font-size:9px;font-weight:700;white-space:nowrap}
+        .st.c{background:#DCFCE7;color:#14532D}
+        .st.p{background:#FEF3C7;color:#78350F;border:1px dashed #D97706}
+        .st.x{background:#FEE2E2;color:#991B1B}
+
+        /* Celular / A4 Retrato — Cartões de Leitura Fácil */
+        .m-sec{margin-bottom:16px}
+        .m-head{background:linear-gradient(135deg,${dark},${pri});color:#fff;padding:9px 14px;border-radius:11px;margin-bottom:9px;display:flex;align-items:center;justify-content:space-between;gap:10px;break-after:avoid;break-inside:avoid}
+        .m-head h2{margin:0;font-size:14.5px;font-weight:800}
+        .m-head p{margin:2px 0 0;font-size:10.5px;opacity:.92}
+        .m-cnt{background:rgba(255,255,255,.18);border-radius:999px;padding:3px 10px;font-size:10.5px;font-weight:700;white-space:nowrap}
+        .m-card{display:flex;gap:12px;align-items:flex-start;border:1px solid #E2E8F0;border-left:5px solid ${pri};border-radius:11px;padding:9px 12px;margin-bottom:7px;background:#fff;break-inside:avoid}
+        .m-dt{width:48px;text-align:center;flex:none;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:9px;padding:5px 3px}
+        .m-dt b{display:block;font-size:16px;font-weight:800;line-height:1.05;color:${dark}}
+        .m-dt span{display:block;font-size:9px;font-weight:700;text-transform:uppercase;color:#64748B;margin-top:1px}
+        .m-dt small{display:block;font-size:8px;color:${pri};font-weight:700;margin-top:2px}
+        .m-info{flex:1;min-width:0}
+        .m-tit{font-weight:700;font-size:12.5px;color:#0F172A;line-height:1.3}
+        .m-meta{font-size:10.8px;color:#475467;margin-top:3px;line-height:1.4}
+        .m-desc{font-size:10.5px;color:#64748B;margin-top:4px;padding-top:4px;border-top:1px dashed #E2E8F0;line-height:1.45}
+        .pend{font-style:normal;background:#FEF3C7;color:#92400E;border:1px dashed #D97706;padding:1px 6px;border-radius:6px;font-size:9.5px;font-weight:700;margin-left:5px}
+
+        .rod{text-align:center;font-size:9.8px;color:#64748B;margin-top:14px;padding-top:9px;border-top:1px solid #E2E8F0;line-height:1.55;break-inside:avoid}
+        .rod .vrs{font-style:italic;color:#334155;font-weight:500}
+        @media print {
+          .bar-print,.notice-editor{display:none!important}
+          body{background:#fff}
+          .wrap{margin:0;padding:0;max-width:none;border-radius:0;box-shadow:none}
+        }
       </style></head><body>
       <div class="bar-print">
-        <span>Visualização de Impressão / PDF (${isMobile ? 'Vertical para Celular / WhatsApp' : 'A4 Paisagem — Liderança / Mural'}) · ${sorted.length} evento(s)</span>
-        <button onclick="window.print()">Imprimir / Salvar PDF</button>
+        <div class="bp-info">Visualização de Impressão / PDF (${isMobile ? 'Cartões Celular / A4 Retrato' : 'A4 Paisagem — Liderança / Mural'}) · <b>${sorted.length} evento(s)</b></div>
+        <div class="bp-acts">
+          <button type="button" class="btn-sec" id="btnToggleNotice">+ Avisos / Recado Pastoral</button>
+          <button type="button" class="btn-pri" onclick="window.print()">Imprimir / Salvar PDF</button>
+        </div>
+      </div>
+      <div class="notice-editor" id="noticeEditor">
+        <div style="font-size:11.5px;margin-bottom:5px;color:#CBD5E1"><b>Recado / Avisos do Mês (opcional):</b> digite abaixo para aparecer destacado no topo da impressão (deixe vazio para ocultar).</div>
+        <textarea id="txtPastorNotice" placeholder="Ex.: Culto de Oração todas as quartas às 20h · Oferta especial de Missões no 3º domingo · Confira mais detalhes no App da igreja!"></textarea>
       </div>
       <div class="wrap">
-        <div class="topo">
-          <img src="${escH(logoSrc)}" alt="${escH(short)}">
-          <div>
+        <header class="topo">
+          ${logoHtml}
+          <div class="topo-tx">
             <h1>${escH(church)} (${escH(short)})</h1>
-            <p>${escH(filterLabel || 'Agenda Ministerial')} · ${sorted.length} evento(s) · ${escH((settings && settings.cityState) || '')}</p>
+            <div class="sub">${escH((settings && settings.cityState) || '')}${settings && settings.tagline ? ' · ' + escH(settings.tagline) : ''} · Gerado em ${new Date().toLocaleDateString('pt-BR')}</div>
+            <div class="flt-row">${filterChipsHtml}</div>
           </div>
+          <div class="topo-cnt">
+            <b>${sorted.length}</b>
+            <span>evento${sorted.length === 1 ? '' : 's'}</span>
+          </div>
+        </header>
+        <div class="pastor-box" id="pastorBox">
+          <div class="pb-tit">Avisos &amp; Destaques</div>
+          <div class="pb-txt" id="pastorTxt"></div>
         </div>
-        ${sectionsHtml || '<p style="text-align:center;color:#667085;padding:30px">Nenhum evento encontrado para o filtro atual.</p>'}
-        <div class="rod">${escH((settings && settings.verse) || '')} · Gerado em ${new Date().toLocaleDateString('pt-BR')}</div>
-      </div></body></html>`);
+        ${sectionsHtml || '<p style="text-align:center;color:#64748B;padding:34px;font-size:13px">Nenhum evento encontrado para os filtros ativos.</p>'}
+        <footer class="rod">
+          ${settings && settings.verse ? `<div class="vrs">${escH(settings.verse)}</div>` : ''}
+          <div>${escH(footParts.join(' · '))}</div>
+        </footer>
+      </div>
+      <script>
+        (function(){
+          var btn=document.getElementById('btnToggleNotice'), ed=document.getElementById('noticeEditor'), ta=document.getElementById('txtPastorNotice'), box=document.getElementById('pastorBox'), out=document.getElementById('pastorTxt');
+          if(btn&&ed){ btn.onclick=function(){ ed.classList.toggle('on'); if(ed.classList.contains('on')&&ta) ta.focus(); }; }
+          if(ta&&box&&out){
+            ta.oninput=function(){
+              var v=ta.value.trim();
+              out.textContent=v;
+              box.classList.toggle('on', Boolean(v));
+            };
+          }
+        })();
+      </script></body></html>`);
     w.document.close();
   }
 

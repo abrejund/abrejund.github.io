@@ -167,6 +167,7 @@
     const s = data.settings || {};
     const activeSlug = data.orgSlug || IBJP.getOrgSlug();
     IBJP.applyBranding(s);
+    IBJP.applyDynamicPWA(s, activeSlug, { subpath: 'admin/', namePrefix: 'Admin ' });
     syncOrgNavLinks(activeSlug);
 
     document.title = `Painel Admin — ${s.shortName || activeSlug.toUpperCase()}`;
@@ -417,14 +418,51 @@
     }).sort((a, b) => (a.startDate + (a.startTime || '')).localeCompare(b.startDate + (b.startTime || '')));
   }
 
+  function getExportEvents() {
+    const base = getFilteredEvents();
+    if (st.calView === 'mes' || st.calView === 'planilha') {
+      const ym = `${st.year}-${IBJP.pad(st.month + 1)}`;
+      const mStart = `${ym}-01`;
+      const mEnd = `${ym}-31`;
+      return base.filter(e => e.startDate <= mEnd && (e.endDate || e.startDate) >= mStart);
+    }
+    if (st.calView === 'ano') {
+      const yStart = `${st.year}-01-01`;
+      const yEnd = `${st.year}-12-31`;
+      return base.filter(e => e.startDate <= yEnd && (e.endDate || e.startDate) >= yStart);
+    }
+    if (st.calView === 'hoje') {
+      const today = IBJP.todayISO();
+      const end30 = IBJP.addDays(today, 30);
+      return base.filter(e => (e.endDate || e.startDate) >= today && e.startDate <= end30);
+    }
+    return base;
+  }
+
   function currentFilterLabel() {
     const parts = [];
+    if (st.calView === 'mes' || st.calView === 'planilha') {
+      parts.push(`Período: ${IBJP.MESES[st.month]} de ${st.year}`);
+    } else if (st.calView === 'ano') {
+      parts.push(`Período: Ano ${st.year}`);
+    } else if (st.calView === 'hoje') {
+      parts.push('Período: Próximos 30 dias');
+    } else {
+      parts.push('Período: Lista Completa');
+    }
     if (st.layer !== 'TODOS') parts.push('Camada: ' + st.lookup.layer(st.layer).short);
     if (st.ministryId) parts.push('Ministério: ' + st.lookup.ministry(st.ministryId).name);
     if (st.spaceId) parts.push('Espaço: ' + st.lookup.space(st.spaceId).name);
     if (st.statusFilter !== 'TODOS') parts.push('Status: ' + st.statusFilter);
     if (st.query) parts.push('Busca: "' + st.query + '"');
-    return parts.length ? parts.join(' · ') : 'Todos os eventos';
+    return parts.join(' · ');
+  }
+
+  function currentExportScopeShort() {
+    if (st.calView === 'mes' || st.calView === 'planilha') return `${IBJP.MESES_CURTO[st.month]}/${st.year}`;
+    if (st.calView === 'ano') return String(st.year);
+    if (st.calView === 'hoje') return '30 dias';
+    return 'Lista';
   }
 
   function renderCalendario() {
@@ -602,9 +640,9 @@
               const dc = (st.dupGroups || []).reduce((a, g) => a + g.duplicates.length, 0);
               return `<button class="btn ${dc ? 'danger' : ''} sm" id="btnCalDups" title="Detectar e remover eventos duplicados ou pré-agendamentos em lote"><i class="bi bi-intersect"></i> ${dc ? `Duplicidades (${dc})` : 'Duplicidades / Lotes'}</button>`;
             })() : ''}
-            <button class="btn xls sm" id="btnExpXls"><i class="bi bi-file-earmark-excel"></i> Excel (.xlsx)</button>
-            <button class="btn pdf sm" id="btnExpPdfA4"><i class="bi bi-file-earmark-pdf"></i> PDF A4 Paisagem</button>
-            <button class="btn sm" id="btnExpPdfMob"><i class="bi bi-phone"></i> PDF Celular</button>
+            <button class="btn xls sm" id="btnExpXls" title="Exporta para Excel respeitando o período e filtros ativos"><i class="bi bi-file-earmark-excel"></i> Excel (${currentExportScopeShort()})</button>
+            <button class="btn pdf sm" id="btnExpPdfA4" title="Imprimir / Salvar PDF A4 Paisagem respeitando o período e filtros ativos"><i class="bi bi-printer"></i> Imprimir A4 (${currentExportScopeShort()})</button>
+            <button class="btn sm" id="btnExpPdfMob" title="Imprimir / Salvar PDF em Cartões para Celular / WhatsApp respeitando os filtros ativos"><i class="bi bi-phone"></i> PDF Celular (${currentExportScopeShort()})</button>
           </div>
         </div>
       </div>
@@ -2872,9 +2910,9 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
     if ($('selCalMin')) $('selCalMin').onchange = e => { st.ministryId = e.target.value; renderPage(); };
     if ($('selCalSp')) $('selCalSp').onchange = e => { st.spaceId = e.target.value; renderPage(); };
     if ($('selCalSt')) $('selCalSt').onchange = e => { st.statusFilter = e.target.value; renderPage(); };
-    if ($('btnExpXls')) $('btnExpXls').onclick = () => IBJP.exportXLSX(getFilteredEvents(), st.data.settings, st.lookup, currentFilterLabel());
-    if ($('btnExpPdfA4')) $('btnExpPdfA4').onclick = () => IBJP.printCalendarPDF(getFilteredEvents(), st.data.settings, st.lookup, 'a4', currentFilterLabel());
-    if ($('btnExpPdfMob')) $('btnExpPdfMob').onclick = () => IBJP.printCalendarPDF(getFilteredEvents(), st.data.settings, st.lookup, 'mobile', currentFilterLabel());
+    if ($('btnExpXls')) $('btnExpXls').onclick = () => IBJP.exportXLSX(getExportEvents(), st.data.settings, st.lookup, currentFilterLabel());
+    if ($('btnExpPdfA4')) $('btnExpPdfA4').onclick = () => IBJP.printCalendarPDF(getExportEvents(), st.data.settings, st.lookup, 'a4', currentFilterLabel());
+    if ($('btnExpPdfMob')) $('btnExpPdfMob').onclick = () => IBJP.printCalendarPDF(getExportEvents(), st.data.settings, st.lookup, 'mobile', currentFilterLabel());
 
     // Importação IA
     if (st.page === 'importar') {
@@ -3773,6 +3811,38 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
   $('btnCloseModal').onclick = closeModal;
   $('modalVeu').onclick = e => { if (e.target === $('modalVeu')) closeModal(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+  // ── PWA NO PAINEL ADMIN (INSTALÁVEL NO PC E CELULAR) ──
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('../sw.js').catch(() => {});
+  }
+  let deferredAdminPwa = null;
+  const btnInstPwa = $('btnInstallAdminPwa');
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredAdminPwa = e;
+    if (btnInstPwa) btnInstPwa.style.display = 'inline-flex';
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredAdminPwa = null;
+    if (btnInstPwa) btnInstPwa.style.display = 'none';
+    IBJP.toast('Painel Admin instalado como aplicativo!');
+  });
+  if (btnInstPwa) {
+    const isIosAdm = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const isStandaloneAdm = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (isIosAdm && !isStandaloneAdm) btnInstPwa.style.display = 'inline-flex';
+    btnInstPwa.onclick = async () => {
+      if (deferredAdminPwa) {
+        deferredAdminPwa.prompt();
+        await deferredAdminPwa.userChoice;
+        deferredAdminPwa = null;
+        btnInstPwa.style.display = 'none';
+      } else {
+        IBJP.toast('No iPhone/Safari: toque em Compartilhar ⬆️ → "Adicionar à Tela de Início".', 'ok', { duration: 6000 });
+      }
+    };
+  }
 
   // Restaura sessão ativa automaticamente se já estiver logado
   (async function autoRestore() {
