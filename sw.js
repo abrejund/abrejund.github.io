@@ -1,5 +1,5 @@
 /* Service Worker — Hub Regional de Agendas Batistas PWA (network-first app, cache-first assets/fontes) */
-const CACHE = 'calendario-hub-v2.0.26';
+const CACHE = 'calendario-hub-v2.0.27';
 const CORE = [
   './',
   './index.html',

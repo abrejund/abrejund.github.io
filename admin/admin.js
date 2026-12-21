@@ -1548,6 +1548,58 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
   // ═══════════════════════════════════════════════════════════════════════════
   // 5. MENSAGENS, E-MAIL HTML, TELEGRAM E WHATSAPP EM 1 CLIQUE
   // ═══════════════════════════════════════════════════════════════════════════
+  function isOrgEmailAutoEnabled() {
+    const curSlug = (st.data && st.data.orgSlug) || IBJP.getOrgSlug();
+    const inHub = ((st.data && st.data.orgs) || []).find(o => o.slug === curSlug);
+    if (inHub) return Boolean(inHub.emailAutoEnabled);
+    return Boolean(st.data && st.data.orgMeta && st.data.orgMeta.emailAutoEnabled);
+  }
+
+  function renderEmailControlBanner() {
+    const enabled = isOrgEmailAutoEnabled();
+    const short = (st.data && st.data.settings && st.data.settings.shortName) || IBJP.getOrgSlug().toUpperCase();
+    const schs = (st.data && st.data.notificationSchedules) || [];
+    const emailSch = schs.find(s => s.channel === 'email');
+    const schOn = Boolean(emailSch && emailSch.active);
+    const isSA = Boolean(st.user && st.user.isSuperAdmin);
+
+    const statusBadge = enabled
+      ? `<span class="badge ok" style="font-size:11.5px;padding:4px 9px"><i class="bi bi-envelope-check-fill"></i> E-mails Automáticos: ATIVADO (${IBJP.escH(short)})</span>`
+      : `<span class="badge warn" style="font-size:11.5px;padding:4px 9px"><i class="bi bi-pause-circle-fill"></i> E-mails Automáticos: PAUSADO (${IBJP.escH(short)})</span>`;
+
+    const subText = enabled
+      ? (schOn
+        ? 'Disparos de teste e resumo semanal agendado estão liberados para esta organização. Recuperação de senha (OTP) e envio manual de senha continuam sempre ativos.'
+        : 'Disparos de teste estão liberados, mas o Resumo Semanal agendado está desligado (economiza cota). Recuperação de senha (OTP) e envio manual continuam sempre ativos.')
+      : 'Somente recuperação de senha (código OTP) e envios manuais de senha pelo Admin estão ativos (ideal para economizar a cota gratuita de 100 e-mails/dia).';
+
+    return `
+      <div class="panel" style="margin-bottom:14px;border-left:4px solid ${enabled ? 'var(--ok)' : '#D97706'};padding:13px 16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:240px">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+              ${statusBadge}
+              ${emailSch ? `<span class="badge ${schOn && enabled ? 'brand' : 'mut'}" style="font-size:11px"><i class="bi bi-calendar-week"></i> Resumo Semanal: ${schOn ? 'Ligado' : 'Desligado'}</span>` : ''}
+            </div>
+            <div style="font-size:12px;color:var(--mut);line-height:1.45">${subText}</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            ${isSA ? `
+              <button class="btn ${enabled ? 'warn' : 'ok'} sm" id="btnToggleOrgEmail" title="Alterna em 1 clique os e-mails automáticos e de teste desta organização">
+                <i class="bi bi-${enabled ? 'pause-circle' : 'play-circle-fill'}"></i> ${enabled ? 'Pausar E-mails Auto' : 'Ativar E-mails Auto'}
+              </button>
+            ` : ''}
+            ${emailSch && can('manageMessages') ? `
+              <button class="btn ${schOn ? '' : 'pri'} sm" id="btnToggleEmailSch" title="Liga ou desliga em 1 clique o resumo semanal automático por e-mail">
+                <i class="bi bi-${schOn ? 'bell-slash' : 'bell-fill'}"></i> ${schOn ? 'Desligar Resumo Semanal' : 'Ligar Resumo Semanal'}
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderMensagens() {
     const mins = st.data.ministries || [];
     const schs = st.data.notificationSchedules || [];
@@ -1622,7 +1674,9 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
         </div>
       </div>`;
     } else if (st.msgTab === 'email') {
-      inner = `<div class="panel">
+      const emailAutoOn = isOrgEmailAutoEnabled();
+      const defaultTestEmail = (st.user && st.user.email) || (recs[0] && recs[0].email) || '';
+      inner = `${renderEmailControlBanner()}<div class="panel">
         <div class="panel-head">
           <h2><i class="bi bi-envelope-paper"></i> Prévia de E-mail HTML (Gmail &amp; Outlook)</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -1633,8 +1687,8 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
             <select id="selEmMin" style="padding:6px 10px;border:1px solid var(--borda);border-radius:8px;background:var(--input-bg);display:${st.emailProfile === 'lider' ? 'inline-block' : 'none'}">
               ${mins.map(m => `<option value="${IBJP.escH(m.id)}" ${st.emailMinId === m.id ? 'selected' : ''}>${IBJP.escH(m.name)}</option>`).join('')}
             </select>
-            <input id="inpEmTo" type="email" placeholder="E-mail para teste..." value="secretaria@ibjp.org.br" style="padding:6px 10px;border:1px solid var(--borda);border-radius:8px;background:var(--input-bg)">
-            <button class="btn pri sm" id="btnSendEmTest" ${!can('manageMessages') ? 'disabled' : ''}><i class="bi bi-send"></i> Enviar Teste</button>
+            <input id="inpEmTo" type="email" placeholder="E-mail para teste..." value="${IBJP.escH(defaultTestEmail)}" style="padding:6px 10px;border:1px solid var(--borda);border-radius:8px;background:var(--input-bg)">
+            <button class="btn pri sm" id="btnSendEmTest" ${(!can('manageMessages') || !emailAutoOn) ? 'disabled' : ''} title="${!emailAutoOn ? 'Ative os E-mails Automáticos acima para enviar um teste' : 'Envia esta prévia para o e-mail informado'}"><i class="bi bi-send"></i> Enviar Teste</button>
           </div>
         </div>
         <iframe id="emFrame" class="preview-frame" title="Prévia do E-mail HTML"></iframe>
@@ -1657,6 +1711,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
       </div>`;
     } else {
       inner = `
+        ${renderEmailControlBanner()}
         <div class="panel" style="margin-bottom:14px">
           <div class="panel-head">
             <h2><i class="bi bi-clock-history"></i> Regras de Envio Automático Agendado</h2>
@@ -1715,6 +1770,33 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
 
   async function bindMensagensEvents() {
     document.querySelectorAll('[data-msg-tab]').forEach(b => b.onclick = () => { st.msgTab = b.dataset.msgTab; renderPage(); });
+
+    if ($('btnToggleOrgEmail')) {
+      $('btnToggleOrgEmail').onclick = async () => {
+        const curSlug = (st.data && st.data.orgSlug) || IBJP.getOrgSlug();
+        const nextVal = !isOrgEmailAutoEnabled();
+        try {
+          const res = await IBJP.apiPost('update_org', { slug: curSlug, emailAutoEnabled: nextVal });
+          if (res.orgMeta) res.orgMeta.emailAutoEnabled = nextVal;
+          applyAppData(res);
+          IBJP.toast(nextVal ? 'E-mails automáticos ATIVADOS para esta organização!' : 'E-mails automáticos PAUSADOS (OTP e senha manual continuam ativos).');
+        } catch (err) { IBJP.toast(err.message, 'bad'); }
+      };
+    }
+
+    if ($('btnToggleEmailSch')) {
+      $('btnToggleEmailSch').onclick = async () => {
+        const list = JSON.parse(JSON.stringify(st.data.notificationSchedules || []));
+        const item = list.find(s => s.channel === 'email');
+        if (!item) return;
+        item.active = !item.active;
+        try {
+          const res = await IBJP.apiPost('save_settings', { notificationSchedules: list });
+          applyAppData(res);
+          IBJP.toast(item.active ? 'Resumo semanal por e-mail LIGADO.' : 'Resumo semanal por e-mail DESLIGADO.');
+        } catch (err) { IBJP.toast(err.message, 'bad'); }
+      };
+    }
 
     if (st.msgTab === 'whatsapp') {
       $('inpZapDate').onchange = e => {
@@ -3030,6 +3112,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
         <div class="panel-head">
           <h2><i class="bi bi-diagram-3"></i> Igrejas, Associações &amp; Ordens Cadastradas (${orgs.length})</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${orgs.some(o => o.emailAutoEnabled) ? `<button class="btn warn sm" id="btnPauseAllEmails" title="Pausa os e-mails automáticos em todas as organizações (mantém recuperação de senha OTP ativa)"><i class="bi bi-pause-circle"></i> Pausar E-mails em Todas</button>` : ''}
             <button class="btn ok sm" id="btnPropagateHub" title="Atualiza imediatamente os feeds CBESP, CBB, ABREJUND, OPBB e Mural Regional em todas as organizações"><i class="bi bi-broadcast"></i> Sincronizar Todo o Hub</button>
             <button class="btn pri sm" id="btnNewOrg"><i class="bi bi-plus-circle"></i> Nova Igreja / Associação</button>
           </div>
@@ -3075,10 +3158,9 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
                     ${o.sharedRegionalCount ? `<div style="font-size:10.5px;color:var(--ok)"><i class="bi bi-broadcast"></i> ${o.sharedRegionalCount} no Mural</div>` : ''}
                   </td>
                   <td style="text-align:center">
-                    <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-size:11.5px">
-                      <input type="checkbox" data-org-email="${IBJP.escH(o.slug)}" ${o.emailAutoEnabled ? 'checked' : ''}>
-                      <span>${o.emailAutoEnabled ? 'Ativo' : 'Pausado'}</span>
-                    </label>
+                    <button type="button" class="btn ${o.emailAutoEnabled ? 'ok' : ''} sm" data-org-email-btn="${IBJP.escH(o.slug)}" data-org-email-val="${o.emailAutoEnabled ? '1' : '0'}" title="Clique para ${o.emailAutoEnabled ? 'pausar' : 'ativar'} os e-mails automáticos de ${IBJP.escH(o.shortName)} (OTP de senha continua sempre ativo)" style="min-width:94px;justify-content:center">
+                      <i class="bi bi-${o.emailAutoEnabled ? 'envelope-check-fill' : 'pause-circle'}"></i> ${o.emailAutoEnabled ? 'Ativo' : 'Pausado'}
+                    </button>
                   </td>
                   <td style="text-align:center">
                     <input type="checkbox" data-org-active="${IBJP.escH(o.slug)}" ${o.active !== false ? 'checked' : ''} ${isRoot ? 'disabled title="A organização raiz não pode ser desativada"' : ''}>
@@ -3127,11 +3209,32 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
     document.querySelectorAll('[data-copy-org]').forEach(b => b.onclick = () => {
       navigator.clipboard.writeText(b.dataset.copyOrg).then(() => IBJP.toast('Link público copiado!'));
     });
-    document.querySelectorAll('[data-org-email]').forEach(chk => chk.onchange = async () => {
+    if ($('btnPauseAllEmails')) {
+      $('btnPauseAllEmails').onclick = async () => {
+        const activeOrgs = ((st.data && st.data.orgs) || []).filter(o => o.emailAutoEnabled);
+        if (!activeOrgs.length) return;
+        const btn = $('btnPauseAllEmails');
+        btn.disabled = true;
+        try {
+          let lastRes = null;
+          for (const o of activeOrgs) {
+            lastRes = await IBJP.apiPost('update_org', { slug: o.slug, emailAutoEnabled: false });
+          }
+          if (lastRes) applyAppData(lastRes);
+          IBJP.toast(`E-mails automáticos pausados em ${activeOrgs.length} organização(ões). OTP de senha continua ativo!`);
+        } catch (err) {
+          IBJP.toast(err.message, 'bad');
+          renderPage();
+        }
+      };
+    }
+    document.querySelectorAll('[data-org-email-btn]').forEach(btn => btn.onclick = async () => {
+      const nextVal = btn.dataset.orgEmailVal !== '1';
+      btn.disabled = true;
       try {
-        const res = await IBJP.apiPost('update_org', { slug: chk.dataset.orgEmail, emailAutoEnabled: chk.checked });
+        const res = await IBJP.apiPost('update_org', { slug: btn.dataset.orgEmailBtn, emailAutoEnabled: nextVal });
         applyAppData(res);
-        IBJP.toast(res.message || 'Configuração de e-mail atualizada!');
+        IBJP.toast(nextVal ? 'E-mails automáticos ATIVADOS!' : 'E-mails automáticos PAUSADOS (OTP de senha continua ativo).');
       } catch (err) { IBJP.toast(err.message, 'bad'); renderPage(); }
     });
     document.querySelectorAll('[data-org-active]').forEach(chk => chk.onchange = async () => {
