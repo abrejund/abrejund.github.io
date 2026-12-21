@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Boletim Mensal da Igreja — Hub Calendário Regional</title>
+  <meta name="theme-color" content="#8B1E1A">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="../shared/styles.css?v=2.0.4">
+  <style id="bolStyleTag"></style>
+  <style>
+    body { margin: 0; background: #F1F5F9; color: #182230; font-family: 'Poppins', system-ui, sans-serif; }
+    .bt-bar {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(255,255,255,.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid #E2E8F0;
+      box-shadow: 0 2px 12px rgba(15,23,42,.06);
+    }
+    .bt-bar-in {
+      max-width: 820px; margin: 0 auto; padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .bt-bar-grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .bt-sel {
+      border: 1.5px solid #CBD5E1; border-radius: 9px; padding: 6px 10px;
+      font: 600 12px 'Poppins', sans-serif; background: #fff; color: #0F172A;
+    }
+    .bt-wrap { max-width: 820px; margin: 16px auto 44px; padding: 0 14px; }
+    .bt-sheet {
+      background: #fff; border-radius: 16px; padding: 16px 18px;
+      box-shadow: 0 10px 30px rgba(15,23,42,.08); border: 1px solid #E2E8F0;
+    }
+    .bt-empty { text-align: center; padding: 48px 20px; color: #64748B; }
+    .bt-empty i { font-size: 40px; opacity: .45; display: block; margin-bottom: 10px; }
+    @media (max-width: 640px) {
+      .bt-wrap { margin: 10px auto 32px; padding: 0 8px; }
+      .bt-sheet { padding: 11px 10px; border-radius: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="bt-bar">
+    <div class="bt-bar-in">
+      <div class="bt-bar-grp">
+        <a id="lnkBackAgenda" class="btn sm" href="../"><i class="bi bi-arrow-left"></i> Agenda</a>
+        <select id="selBolMonth" class="bt-sel" aria-label="Escolher mês do boletim" style="display:none"></select>
+      </div>
+      <div class="bt-bar-grp">
+        <button type="button" class="btn sm" id="btnBolFont" title="Aumentar ou normalizar tamanho da letra"><i class="bi bi-fonts"></i> A+</button>
+        <button type="button" class="btn zap sm" id="btnBolZap" style="display:none"><i class="bi bi-whatsapp"></i> WhatsApp</button>
+        <button type="button" class="btn pri sm" id="btnBolPrint" style="display:none"><i class="bi bi-printer"></i> Imprimir / PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="bt-wrap">
+    <div class="bt-sheet" id="bolRoot">
+      <div class="bt-empty"><i class="bi bi-hourglass-split"></i> Carregando Boletim Mensal...</div>
+    </div>
+  </main>
+
+  <script src="../shared/config.js?v=2.0.4"></script>
+  <script src="../shared/core.js?v=2.0.29"></script>
+  <script src="../shared/qrcode-mini.js?v=2.0.4"></script>
+  <script src="../shared/boletim-render.js?v=2.0.29"></script>
+  <script>
+    (function () {
+      'use strict';
+      const qs = new URLSearchParams(window.location.search);
+      const slug = IBJP.getOrgSlug();
+      const wantedYm = (qs.get('mes') || '').slice(0, 7);
+      let pubData = null;
+      let list = [];
+      let activeBol = null;
+      let fontScale = 'normal';
+
+      document.getElementById('lnkBackAgenda').href = IBJP.withOrg('../', slug);
+
+      function ymLabel(ym) {
+        const [y, m] = String(ym || '').split('-').map(Number);
+        return `${IBJP.MESES[(m || 1) - 1]} de ${y || ''}`;
+      }
+
+      function renderActive() {
+        const root = document.getElementById('bolRoot');
+        if (!activeBol || !pubData) {
+          root.innerHTML = `<div class="bt-empty">
+            <i class="bi bi-journal-text"></i>
+            <h2 style="margin:0 0 6px;font-size:17px;color:#0F172A">Nenhum Boletim Mensal publicado ainda</h2>
+            <p style="margin:0 0 14px;font-size:13px">Assim que a secretaria ou o pastor publicar o boletim do mês no Painel Administrativo, ele aparecerá aqui automaticamente.</p>
+            <a class="btn pri sm" href="${IBJP.escH(IBJP.withOrg('../', slug))}"><i class="bi bi-calendar3"></i> Ver Agenda Completa</a>
+          </div>`;
+          return;
+        }
+        document.getElementById('bolStyleTag').textContent = IBJPBoletim.getBulletinCSS(pubData.settings, { layout: 'web', fontScale: fontScale });
+        root.innerHTML = IBJPBoletim.renderBulletinHTML(activeBol, pubData.settings, pubData.orgSlug || slug, { layout: 'web', forPrint: false });
+        document.getElementById('btnBolZap').style.display = 'inline-flex';
+        document.getElementById('btnBolPrint').style.display = 'inline-flex';
+        document.getElementById('btnBolFont').innerHTML = fontScale === 'grande' ? '<i class="bi bi-fonts"></i> Normal' : '<i class="bi bi-fonts"></i> Letra Grande';
+      }
+
+      document.getElementById('btnBolFont').onclick = () => {
+        fontScale = fontScale === 'grande' ? 'normal' : 'grande';
+        renderActive();
+      };
+      document.getElementById('btnBolZap').onclick = () => {
+        if (!activeBol || !pubData) return;
+        IBJP.openWhatsApp(IBJPBoletim.buildWhatsAppBulletinText(activeBol, pubData.settings, pubData.orgSlug || slug));
+      };
+      document.getElementById('btnBolPrint').onclick = () => {
+        if (!activeBol || !pubData) return;
+        IBJPBoletim.openPrintWindow(activeBol, pubData.settings, pubData.orgSlug || slug, 'colunas', fontScale);
+      };
+
+      IBJP.apiGet('public').then(data => {
+        pubData = data;
+        const s = data.settings || {};
+        IBJP.applyBranding(s);
+        document.title = `Boletim Mensal — ${s.shortName || slug.toUpperCase()}`;
+
+        // Aceita tanto data.bulletins (novo GAS) quanto s.bulletins (fallback compatível)
+        const rawList = (Array.isArray(data.bulletins) && data.bulletins.length)
+          ? data.bulletins
+          : (Array.isArray(s.bulletins) ? s.bulletins : []);
+        list = rawList.filter(b => b && b.status === 'publicado').sort((a, b) => String(b.ym || '').localeCompare(String(a.ym || '')));
+
+        const sel = document.getElementById('selBolMonth');
+        if (list.length > 0) {
+          activeBol = list.find(b => b.ym === wantedYm) || list[0];
+          fontScale = activeBol.fontScale || (s.bulletinConfig && s.bulletinConfig.defaultFontScale) || 'normal';
+          sel.innerHTML = list.map(b => `<option value="${IBJP.escH(b.ym)}" ${b.ym === activeBol.ym ? 'selected' : ''}>${IBJP.escH(ymLabel(b.ym))}</option>`).join('');
+          sel.style.display = 'inline-block';
+          sel.onchange = () => {
+            activeBol = list.find(b => b.ym === sel.value) || list[0];
+            renderActive();
+          };
+        }
+        renderActive();
+      }).catch(err => {
+        document.getElementById('bolRoot').innerHTML = `<div class="bt-empty"><i class="bi bi-wifi-off"></i> Erro ao carregar boletim: ${IBJP.escH(err.message)}</div>`;
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -183,12 +183,14 @@
     // Menu lateral limpo e dinâmico: exibe apenas o que o perfil realmente usa!
     const showImport = can('importAI');
     const showMsgs = can('manageMessages');
+    const showBoletim = can('manageMessages') || can('approveEvents') || can('manageSettings');
     const showTelao = can('manageMessages') || can('approveEvents');
     const showOrgs = isSuperAdmin();
     const showAudit = can('viewAudit');
     const showCfg = can('manageSettings') || can('manageUsers');
     const showCreate = can('createEvents') || can('approveEvents');
 
+    if ($('menuBoletim')) $('menuBoletim').style.display = showBoletim ? 'flex' : 'none';
     if ($('menuImportar')) $('menuImportar').style.display = showImport ? 'flex' : 'none';
     if ($('menuMensagens')) $('menuMensagens').style.display = showMsgs ? 'flex' : 'none';
     if ($('menuTelao')) $('menuTelao').style.display = showTelao ? 'flex' : 'none';
@@ -215,6 +217,7 @@
       || (st.page === 'orgs' && !showOrgs)
       || (st.page === 'auditoria' && !showAudit)
       || (st.page === 'importar' && !showImport)
+      || (st.page === 'boletim' && !showBoletim)
       || (st.page === 'mensagens' && !showMsgs);
     if (pageBlocked) {
       st.page = 'dashboard';
@@ -244,6 +247,7 @@
   const PAGE_TITLES = {
     dashboard: 'Painel Inicial',
     calendario: 'Calendário & Agenda Ministerial',
+    boletim: 'Boletim Mensal da Igreja',
     importar: 'Importação Inteligente com IA',
     mensagens: 'Mensagens, E-mail & Envios Automáticos',
     orgs: 'Organizações do Hub (Super-Admin)',
@@ -257,6 +261,7 @@
     if (page === 'config' && !canManageSettings() && !canManageUsers()) return IBJP.toast('Seu perfil não tem acesso às Configurações.', 'warn');
     if (page === 'auditoria' && !can('viewAudit')) return IBJP.toast('Seu perfil não tem acesso ao Log de Auditoria.', 'warn');
     if (page === 'importar' && !can('importAI')) return IBJP.toast('Seu perfil não tem acesso à Importação com IA.', 'warn');
+    if (page === 'boletim' && !can('manageMessages') && !can('approveEvents') && !can('manageSettings')) return IBJP.toast('Seu perfil não tem acesso ao Boletim Mensal.', 'warn');
     if (page === 'mensagens' && !can('manageMessages')) return IBJP.toast('Seu perfil não tem acesso a Avisos & Envios.', 'warn');
     if (page === 'config' && !canManageSettings() && canManageUsers()) st.cfgTab = 'usuarios';
     st.page = page;
@@ -270,6 +275,11 @@
     const root = $('pageRoot');
     if (st.page === 'dashboard') root.innerHTML = renderDashboard();
     else if (st.page === 'calendario') root.innerHTML = renderCalendario();
+    else if (st.page === 'boletim' && window.IBJPBoletimAdmin) {
+      const bolCtx = { data: st.data, applyAppData, renderPage, openModal, closeModal };
+      root.innerHTML = IBJPBoletimAdmin.renderPage(bolCtx);
+      IBJPBoletimAdmin.bindEvents(bolCtx);
+    }
     else if (st.page === 'importar') root.innerHTML = renderImportar();
     else if (st.page === 'mensagens') { root.innerHTML = renderMensagens(); bindMensagensEvents(); }
     else if (st.page === 'orgs') { root.innerHTML = renderOrgs(); bindOrgsEvents(); }

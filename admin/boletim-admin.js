@@ -1,0 +1,606 @@
+/* ============================================================================
+   Editor Interativo do Boletim Mensal da Igreja (Painel Admin)
+   - Prévia ao vivo lado a lado (Celular/Online ou Folheto A4 2 Colunas)
+   - Regras padrão configuráveis por Domingo (1º..5º), escalas e contatos
+   - Salva na Planilha Google (aba Boletins, com fallback automático em settings)
+   ============================================================================ */
+(function (global) {
+  'use strict';
+
+  const bSt = {
+    orgSlug: '',
+    ym: '',
+    draft: null,
+    dirty: false,
+    previewMode: 'web', // web | colunas
+    tabMobile: 'editor' // editor | preview
+  };
+
+  function esc(s) { return IBJP.escH(s); }
+
+  function defaultYmForOrg(data) {
+    const all = getAllBulletins(data);
+    if (all.length) return all[0].ym;
+    const now = IBJP.todayISO();
+    const y = Number(now.slice(0, 4)), m = Number(now.slice(5, 7));
+    // Se estamos no fim do mês (dia >= 20), já abre no próximo mês para facilitar o preparo do boletim!
+    const day = Number(now.slice(8, 10));
+    if (day >= 20) {
+      const ny = m === 12 ? y + 1 : y;
+      const nm = m === 12 ? 1 : m + 1;
+      return `${ny}-${IBJP.pad(nm)}`;
+    }
+    return `${y}-${IBJP.pad(m)}`;
+  }
+
+  function getAllBulletins(data) {
+    const s = (data && data.settings) || {};
+    const listA = Array.isArray(data && data.bulletins) ? data.bulletins : [];
+    const listB = Array.isArray(s.bulletins) ? s.bulletins : [];
+    const map = {};
+    listB.forEach(b => { if (b && b.ym) map[b.ym] = b; });
+    listA.forEach(b => { if (b && b.ym) map[b.ym] = b; });
+    return Object.keys(map).sort((a, b) => b.localeCompare(a)).map(k => map[k]);
+  }
+
+  function ensureDraft(ctx, forceYm) {
+    const slug = (ctx.data && ctx.data.orgSlug) || IBJP.getOrgSlug();
+    if (bSt.orgSlug !== slug) {
+      bSt.orgSlug = slug;
+      bSt.ym = '';
+      bSt.draft = null;
+      bSt.dirty = false;
+    }
+    const targetYm = forceYm || bSt.ym || defaultYmForOrg(ctx.data);
+    if (!bSt.draft || bSt.ym !== targetYm) {
+      bSt.ym = targetYm;
+      const saved = getAllBulletins(ctx.data).find(b => b.ym === targetYm);
+      const settingsWithLayers = Object.assign({}, ctx.data.settings || {}, { _layers: ctx.data.layers || [] });
+      bSt.draft = saved
+        ? JSON.parse(JSON.stringify(saved))
+        : IBJPBoletim.buildMonthDraft(targetYm, ctx.data.events || [], settingsWithLayers, slug, null);
+      bSt.dirty = false;
+    }
+    return bSt.draft;
+  }
+
+  function shiftYm(ym, delta) {
+    let [y, m] = String(ym).split('-').map(Number);
+    m += delta;
+    while (m > 12) { m -= 12; y++; }
+    while (m < 1) { m += 12; y--; }
+    return `${y}-${IBJP.pad(m)}`;
+  }
+
+  function buildDatalistsHtml(cfg) {
+    const preOpts = (cfg.preacherSuggestions || []).map(v => `<option value="${esc(v)}">`).join('');
+    const lidOpts = (cfg.leaderSuggestions || []).map(v => `<option value="${esc(v)}">`).join('');
+    const rosLists = (cfg.rosterFields || []).map(f =>
+      `<datalist id="dl-ros-${esc(f.id)}">${(f.suggestions || []).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`
+    ).join('');
+    return `
+      <datalist id="dl-preachers">${preOpts}</datalist>
+      <datalist id="dl-leaders">${lidOpts}</datalist>
+      ${rosLists}
+    `;
+  }
+
+  function renderPage(ctx) {
+    const d = ensureDraft(ctx);
+    const s = ctx.data.settings || {};
+    const slug = ctx.data.orgSlug || IBJP.getOrgSlug();
+    const cfg = IBJPBoletim.getDefaultConfig(s, slug);
+    const allSaved = getAllBulletins(ctx.data);
+    const savedRec = allSaved.find(b => b.ym === d.ym);
+    const isPub = d.status === 'publicado';
+    const [y, m] = d.ym.split('-').map(Number);
+    const mName = `${IBJP.MESES[(m || 1) - 1]} de ${y}`;
+    const pubUrl = IBJP.buildOrgUrl('boletim/?mes=' + encodeURIComponent(d.ym), slug);
+
+    const statusBadge = isPub
+      ? '<span class="badge ok"><i class="bi bi-globe2"></i> Publicado Online</span>'
+      : (savedRec
+        ? '<span class="badge warn"><i class="bi bi-pencil-square"></i> Rascunho Salvo</span>'
+        : '<span class="badge info"><i class="bi bi-magic"></i> Novo (gerado do Calendário)</span>');
+
+    const itemsHtml = (d.items || []).map((it, idx) => {
+      if (it.type === 'sunday') {
+        const morningTxt = (Array.isArray(it.morningLines) ? it.morningLines : []).join('\n');
+        const roster = it.roster || {};
+        return `
+          <div class="panel" style="padding:12px 14px;margin-bottom:10px;border-left:4px solid var(--brand)" data-bidx="${idx}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                <span class="badge brand">${it.ordinal || ''}º Domingo</span>
+                <strong style="font-size:13px">${IBJP.fmtDateBR(it.date)}</strong>
+              </div>
+              <button type="button" class="btn danger sm" data-bol-del="${idx}" title="Remover este bloco"><i class="bi bi-trash"></i></button>
+            </div>
+
+            <div class="form-grid" style="gap:8px">
+              <div class="f-group full" style="margin:0">
+                <label>Destaque do Domingo (opcional — aparece em vermelho/vinho no cabeçalho)</label>
+                <input type="text" data-bf="${idx}:highlightTitle" value="${esc(it.highlightTitle || '')}" placeholder="Ex.: Momento Missionário na EBD · Dia da Bíblia · Culto Administrativo">
+              </div>
+
+              <div class="f-group full" style="margin:0">
+                <label>Manhã / EBD (1 horário por linha — edite ou adicione como quiser)</label>
+                <textarea rows="3" data-bf="${idx}:morningLines" placeholder="Ex.: Das 09h00 às 09h50 – EBD – Pr. Monteiro">${esc(morningTxt)}</textarea>
+              </div>
+
+              <div class="f-group" style="margin:0">
+                <label>Culto da Noite · Ministração da Palavra</label>
+                <input type="text" list="dl-preachers" data-bf="${idx}:nightPreacher" value="${esc(it.nightPreacher || '')}" placeholder="Escolha ou digite qualquer convidado...">
+              </div>
+              <div class="f-group" style="margin:0">
+                <label>Culto da Noite · Dirigente do Culto (opcional)</label>
+                <input type="text" list="dl-leaders" data-bf="${idx}:nightLeader" value="${esc(it.nightLeader || '')}" placeholder="Ex.: Irmão Rogério, Irmã Regiane...">
+              </div>
+
+              ${cfg.showSundayRoster && (cfg.rosterFields || []).length ? `
+                <div class="f-group full" style="margin:2px 0 0">
+                  <label style="color:var(--brand)"><i class="bi bi-people-fill"></i> Escala de Serviço do Domingo (deixe vazio se ainda for definir)</label>
+                  <div class="form-grid" style="gap:7px;margin-top:4px">
+                    ${cfg.rosterFields.map(f => `
+                      <div class="f-group" style="margin:0">
+                        <label style="font-size:10.5px">${f.group ? `<span style="color:var(--brand)">${esc(f.group)} ·</span> ` : ''}${esc(f.label)}</label>
+                        <input type="text" list="dl-ros-${esc(f.id)}" data-bros="${idx}:${esc(f.id)}" value="${esc(roster[f.id] || '')}" placeholder="A definir...">
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="f-group full" style="margin:0">
+                <label>Observação extra deste domingo (opcional — ex.: Ceia do Senhor, Diáconos)</label>
+                <input type="text" data-bf="${idx}:extraNotes" value="${esc(it.extraNotes || '')}" placeholder="Opcional...">
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Evento da semana / especial
+      return `
+        <div class="panel" style="padding:11px 13px;margin-bottom:8px;border-left:4px solid ${it.highlight ? '#B91C1C' : '#64748B'}" data-bidx="${idx}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <input type="date" data-bf="${idx}:date" value="${esc(it.date || '')}" style="padding:4px 7px;border:1px solid var(--borda);border-radius:7px;background:var(--input-bg);font-size:12px">
+              <span style="font-size:11px;color:var(--mut)">até</span>
+              <input type="date" data-bf="${idx}:endDate" value="${esc(it.endDate || '')}" title="Data fim (opcional para eventos de 2 ou mais dias)" style="padding:4px 7px;border:1px solid var(--borda);border-radius:7px;background:var(--input-bg);font-size:12px">
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;cursor:pointer;margin-left:4px">
+                <input type="checkbox" data-bf="${idx}:highlight" ${it.highlight ? 'checked' : ''}>
+                <span style="color:#B91C1C;font-weight:600">Destaque</span>
+              </label>
+            </div>
+            <button type="button" class="btn danger sm" data-bol-del="${idx}" title="Remover este item do boletim"><i class="bi bi-trash"></i></button>
+          </div>
+          <div class="form-grid" style="gap:7px">
+            <div class="f-group full" style="margin:0">
+              <input type="text" data-bf="${idx}:title" value="${esc(it.title || '')}" placeholder="Título do culto ou evento (ex.: Culto de estudo e oração)">
+            </div>
+            <div class="f-group full" style="margin:0">
+              <textarea rows="2" data-bf="${idx}:details" placeholder="Detalhes, horário, pregador/dirigente ou sub-itens (1 por linha)...">${esc(it.details || '')}</textarea>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      ${buildDatalistsHtml(cfg)}
+      <style id="bolAdminPrevCss">${IBJPBoletim.getBulletinCSS(s, { layout: bSt.previewMode, fontScale: d.fontScale || 'normal' })}</style>
+
+      <!-- Barra superior de mês e ações -->
+      <div class="panel" style="margin-bottom:12px;padding:13px 15px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn sm" id="btnBolPrevM" title="Mês anterior"><i class="bi bi-chevron-left"></i></button>
+            <input type="month" id="inpBolYm" value="${esc(d.ym)}" style="padding:6px 10px;border:1.5px solid var(--borda);border-radius:9px;background:var(--input-bg);font:700 13px Poppins,sans-serif;color:var(--txt)">
+            <button type="button" class="btn sm" id="btnBolNextM" title="Próximo mês"><i class="bi bi-chevron-right"></i></button>
+            ${statusBadge}
+            ${bSt.dirty ? '<span class="badge warn">Alterações não salvas</span>' : ''}
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn sm" id="btnBolSyncCal" title="Puxa novos eventos do Calendário sem apagar o que você já editou"><i class="bi bi-arrow-repeat"></i> Puxar do Calendário</button>
+            <button type="button" class="btn sm" id="btnBolCfg" title="Configurar Tema do Ano, Regras por Domingo (1º..5º), Escalas e Contatos"><i class="bi bi-sliders"></i> Configurar Modelo</button>
+            <button type="button" class="btn sm" id="btnBolSaveDraft"><i class="bi bi-floppy"></i> Salvar Rascunho</button>
+            <button type="button" class="btn ${isPub ? 'warn' : 'ok'} sm" id="btnBolPublish">
+              <i class="bi bi-${isPub ? 'eye-slash' : 'globe2'}"></i> ${isPub ? 'Salvar & Manter Publicado' : 'Publicar Online'}
+            </button>
+            ${isPub ? `<button type="button" class="btn sm" id="btnBolUnpub" title="Volta o boletim para rascunho (oculta do link público)"><i class="bi bi-pause-circle"></i> Ocultar</button>` : ''}
+            <button type="button" class="btn pri sm" id="btnBolPrint"><i class="bi bi-printer"></i> Imprimir / PDF</button>
+            <button type="button" class="btn zap sm" id="btnBolZap"><i class="bi bi-whatsapp"></i> WhatsApp</button>
+            ${isPub ? `<a class="btn sm" href="${esc(pubUrl)}" target="_blank" rel="noopener" title="Abrir página pública do boletim"><i class="bi bi-box-arrow-up-right"></i> Ver Online</a>` : ''}
+          </div>
+        </div>
+        ${allSaved.length ? `
+          <div style="margin-top:9px;padding-top:8px;border-top:1px solid var(--linha);display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--mut)">
+            <span><i class="bi bi-archive"></i> Boletins salvos:</span>
+            ${allSaved.map(b => `
+              <button type="button" class="chip ${b.ym === d.ym ? 'on' : ''}" data-bol-open="${esc(b.ym)}" style="padding:3px 9px;font-size:11px">
+                <span class="pt" style="background:${b.status === 'publicado' ? '#16A34A' : '#D97706'}"></span>
+                ${esc(b.ym.slice(5, 7) + '/' + b.ym.slice(0, 4))} ${b.status === 'publicado' ? '· Publicado' : '· Rascunho'}
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- Grade 2 colunas: Editor à esquerda | Prévia ao vivo à direita -->
+      <div style="display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:14px;align-items:start" class="bol-workspace">
+        <!-- COLUNA ESQUERDA: EDITOR -->
+        <div>
+          <div class="panel" style="padding:13px 15px;margin-bottom:10px">
+            <div class="panel-head" style="margin-bottom:8px">
+              <h2><i class="bi bi-card-heading"></i> Cabeçalho &amp; Opções de ${esc(mName)}</h2>
+              <select id="selBolFontScale" style="padding:5px 9px;border:1px solid var(--borda);border-radius:8px;background:var(--input-bg);font-size:12px">
+                <option value="normal" ${(d.fontScale || 'normal') === 'normal' ? 'selected' : ''}>Letra: Normal</option>
+                <option value="grande" ${d.fontScale === 'grande' ? 'selected' : ''}>Letra: Grande (leitura confortável)</option>
+              </select>
+            </div>
+            <div class="form-grid" style="gap:8px">
+              <div class="f-group" style="margin:0">
+                <label>Título do Mês</label>
+                <input type="text" id="inpBolTitle" value="${esc(d.monthTitle || '')}" placeholder="Ex.: Programações do Mês de Janeiro/27">
+              </div>
+              <div class="f-group" style="margin:0">
+                <label>Tema Mensal (CBB / Igreja)</label>
+                <input type="text" id="inpBolTheme" value="${esc(d.monthTheme || '')}" placeholder="Ex.: Mês da Bíblia · Oferta de Missões">
+              </div>
+              <div class="f-group" style="margin:0">
+                <label>Data de Emissão (rodapé)</label>
+                <input type="date" id="inpBolIssue" value="${esc(d.issueDate || IBJP.todayISO())}">
+              </div>
+              <div class="f-group full" style="margin:0">
+                <label>Avisos / Palavra Pastoral (opcional — deixe vazio para ocultar)</label>
+                <textarea rows="2" id="inpBolNote" placeholder="Ex.: Lembramos a todos do Culto de Oração às quintas-feiras...">${esc(d.pastorNote || '')}</textarea>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 2px 8px">
+            <strong style="font-size:12.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em">Programação &amp; Escalas (${(d.items || []).length} blocos)</strong>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn sm" id="btnBolAddEv"><i class="bi bi-plus-circle"></i> Adicionar Evento</button>
+              <button type="button" class="btn ghost sm" id="btnBolRebuild" title="Regera o mês inteiro a partir do Calendário e das regras padrão"><i class="bi bi-arrow-counterclockwise"></i> Regerar Mês</button>
+            </div>
+          </div>
+
+          <div id="bolItemsList">${itemsHtml || '<div class="panel" style="padding:22px;text-align:center;color:var(--mut)">Nenhum bloco neste mês. Clique em "Puxar do Calendário" ou "Adicionar Evento".</div>'}</div>
+        </div>
+
+        <!-- COLUNA DIREITA: PRÉVIA AO VIVO -->
+        <div style="position:sticky;top:74px">
+          <div class="panel" style="padding:12px 14px">
+            <div class="panel-head" style="margin-bottom:10px">
+              <h2><i class="bi bi-eye"></i> Prévia Ao Vivo</h2>
+              <div style="display:flex;gap:5px">
+                <button type="button" class="btn ${bSt.previewMode === 'web' ? 'pri' : ''} sm" id="btnPrevWeb"><i class="bi bi-phone"></i> Celular / Online</button>
+                <button type="button" class="btn ${bSt.previewMode === 'colunas' ? 'pri' : ''} sm" id="btnPrevCols"><i class="bi bi-layout-split"></i> 2 Colunas A4</button>
+              </div>
+            </div>
+            <div id="bolLivePreview" style="max-height:76vh;overflow-y:auto;padding:10px;background:#F8FAFC;border:1px solid var(--borda);border-radius:10px">
+              ${IBJPBoletim.renderBulletinHTML(d, s, slug, { layout: bSt.previewMode, forPrint: bSt.previewMode === 'colunas' })}
+            </div>
+          </div>
+        </div>
+      </div>
+      <style>
+        @media (max-width: 1080px) { .bol-workspace { grid-template-columns: 1fr !important; } }
+      </style>
+    `;
+  }
+
+  function refreshLivePreview(ctx) {
+    const box = document.getElementById('bolLivePreview');
+    const stTag = document.getElementById('bolAdminPrevCss');
+    if (!box || !bSt.draft) return;
+    const s = ctx.data.settings || {};
+    const slug = ctx.data.orgSlug || IBJP.getOrgSlug();
+    if (stTag) stTag.textContent = IBJPBoletim.getBulletinCSS(s, { layout: bSt.previewMode, fontScale: bSt.draft.fontScale || 'normal' });
+    box.innerHTML = IBJPBoletim.renderBulletinHTML(bSt.draft, s, slug, { layout: bSt.previewMode, forPrint: bSt.previewMode === 'colunas' });
+  }
+
+  async function saveBulletinCloud(ctx, status) {
+    if (!bSt.draft) return;
+    const toSave = JSON.parse(JSON.stringify(bSt.draft));
+    toSave.status = status;
+    toSave.items = (toSave.items || []).slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    try {
+      const res = await IBJP.apiPost('save_bulletin', { bulletin: toSave });
+      bSt.draft = toSave;
+      bSt.dirty = false;
+      ctx.applyAppData(res);
+      IBJP.toast(res.message || (status === 'publicado' ? 'Boletim publicado online!' : 'Rascunho salvo!'));
+    } catch (err) {
+      // Fallback transparente caso o GAS em produção ainda não tenha sido republicado com save_bulletin
+      if (/desconhecida|save_bulletin/i.test(String(err.message || ''))) {
+        const list = getAllBulletins(ctx.data).filter(x => x.ym !== toSave.ym);
+        toSave.updatedAt = new Date().toISOString();
+        list.unshift(toSave);
+        const res2 = await IBJP.apiPost('save_settings', { settings: { bulletins: list } });
+        bSt.draft = toSave;
+        bSt.dirty = false;
+        ctx.applyAppData(res2);
+        IBJP.toast(status === 'publicado' ? 'Boletim publicado online!' : 'Rascunho do Boletim salvo!');
+        return;
+      }
+      IBJP.toast(err.message || 'Erro ao salvar boletim', 'bad');
+    }
+  }
+
+  function openConfigModal(ctx) {
+    const s = ctx.data.settings || {};
+    const slug = ctx.data.orgSlug || IBJP.getOrgSlug();
+    const cfg = IBJPBoletim.getDefaultConfig(s, slug);
+    const rosterJsonText = (cfg.rosterFields || []).map(f =>
+      `${f.group ? f.group + ' | ' : ''}${f.label} :: ${(f.suggestions || []).join(', ')}`
+    ).join('\n');
+    const contactsText = (cfg.contacts || []).map(c => `${c.name} | ${c.phones}`).join('\n');
+
+    const sundayCards = ['1', '2', '3', '4', '5'].map(k => {
+      const sd = (cfg.sundayDefaults && cfg.sundayDefaults[k]) || {};
+      return `
+        <div style="border:1px solid var(--borda);border-radius:10px;padding:9px 11px;background:var(--bg-subtle)">
+          <strong style="font-size:12px;color:var(--brand)">${k}º Domingo do Mês (sugestão padrão)</strong>
+          <div class="form-grid" style="gap:6px;margin-top:6px">
+            <div class="f-group full" style="margin:0">
+              <label style="font-size:10.5px">Destaque padrão (opcional)</label>
+              <input type="text" id="bcSunHl_${k}" value="${esc(sd.highlight || '')}" placeholder="Ex.: Momento Missionário na EBD">
+            </div>
+            <div class="f-group full" style="margin:0">
+              <label style="font-size:10.5px">Horários da Manhã / EBD (1 por linha)</label>
+              <textarea rows="2" id="bcSunMorn_${k}">${esc((sd.morningLines || []).join('\n'))}</textarea>
+            </div>
+            <div class="f-group" style="margin:0">
+              <label style="font-size:10.5px">Noite · Ministração da Palavra padrão</label>
+              <input type="text" id="bcSunPre_${k}" value="${esc(sd.nightPreacher || '')}" placeholder="Ex.: Pr. Rogério">
+            </div>
+            <div class="f-group" style="margin:0">
+              <label style="font-size:10.5px">Noite · Dirigente padrão (opcional)</label>
+              <input type="text" id="bcSunLid_${k}" value="${esc(sd.nightLeader || '')}" placeholder="Opcional...">
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    ctx.openModal('Configurar Modelo do Boletim Mensal', 'Tudo é opcional e personalizável para sua igreja (reaproveitado em todos os meses)', `
+      <form id="bolCfgForm" class="form-grid" style="gap:10px">
+        <div class="f-group full" style="display:flex;gap:12px;flex-wrap:wrap;background:var(--bg-subtle);padding:10px 12px;border-radius:10px">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="bcEnabled" ${cfg.enabled !== false ? 'checked' : ''}> Exibir botão "Boletim" no App Público</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="bcLogo" ${cfg.showLogo !== false ? 'checked' : ''}> Exibir Logo</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="bcQr" ${cfg.showQrCode !== false ? 'checked' : ''}> Exibir QR Code da agenda</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="bcExt" ${cfg.includeExternalLayers !== false ? 'checked' : ''}> Puxar datas ABREJUND/CBESP/OPBB</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="bcShowRoster" ${cfg.showSundayRoster !== false ? 'checked' : ''}> Exibir Escala de Domingo</label>
+        </div>
+
+        <div class="f-group full">
+          <label><input type="checkbox" id="bcShowAff" ${cfg.showAffiliation ? 'checked' : ''}> Filiação / Data de Organização (opcional)</label>
+          <input type="text" id="bcAff" value="${esc(cfg.affiliation || '')}" placeholder="Ex.: Filiada à Convenção Batista Brasileira e organizada em 05/05/2001.">
+        </div>
+
+        <div class="f-group">
+          <label><input type="checkbox" id="bcShowTheme" ${cfg.showThemeMotto !== false ? 'checked' : ''}> Tema do Ano</label>
+          <input type="text" id="bcYearTheme" value="${esc(cfg.yearTheme || '')}" placeholder="Ex.: COOPERAÇÃO PELA FÉ">
+        </div>
+        <div class="f-group">
+          <label>Referência da Divisa</label>
+          <input type="text" id="bcMottoRef" value="${esc(cfg.yearMottoRef || '')}" placeholder="Ex.: Filipenses 2.2">
+        </div>
+        <div class="f-group full">
+          <label>Divisa Bíblica</label>
+          <input type="text" id="bcMotto" value="${esc(cfg.yearMotto || '')}" placeholder="Texto do versículo da divisa...">
+        </div>
+
+        <div class="f-group full" style="border-top:1px solid var(--linha);padding-top:10px">
+          <label><input type="checkbox" id="bcMidOn" ${cfg.midweekEnabled ? 'checked' : ''}> Gerar automaticamente Culto de Estudo / Oração na semana</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:5px">
+            <select id="bcMidDay" style="padding:6px 9px;border:1px solid var(--borda);border-radius:8px;background:var(--input-bg)">
+              ${['Domingo', '2ª-feira', '3ª-feira', '4ª-feira', '5ª-feira', '6ª-feira', 'Sábado'].map((dn, i) => `<option value="${i}" ${Number(cfg.midweekWeekday) === i ? 'selected' : ''}>${dn}</option>`).join('')}
+            </select>
+            <input type="text" id="bcMidTitle" value="${esc(cfg.midweekTitle || 'Culto de estudo e oração')}" style="flex:1;min-width:190px">
+            <input type="time" id="bcMidTime" value="${esc(cfg.midweekTime || '20:00')}">
+          </div>
+        </div>
+
+        <div class="f-group">
+          <label>Sugestões rápidas de Pregadores (separados por vírgula)</label>
+          <input type="text" id="bcPreSug" value="${esc((cfg.preacherSuggestions || []).join(', '))}">
+        </div>
+        <div class="f-group">
+          <label>Sugestões rápidas de Dirigentes (separados por vírgula)</label>
+          <input type="text" id="bcLidSug" value="${esc((cfg.leaderSuggestions || []).join(', '))}">
+        </div>
+
+        <div class="f-group full" style="border-top:1px solid var(--linha);padding-top:10px">
+          <label style="font-weight:700;color:var(--txt)">Regras Padrão por Domingo (1º ao 5º — pré-preenchimento editável)</label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-top:6px">
+            ${sundayCards}
+          </div>
+        </div>
+
+        <div class="f-group full" style="border-top:1px solid var(--linha);padding-top:10px">
+          <label>Campos da Escala de Domingo (1 por linha · formato: <code>Grupo | Nome :: Sugestão 1, Sugestão 2</code>)</label>
+          <textarea rows="6" id="bcRosterTxt" style="font-family:monospace;font-size:11.5px">${esc(rosterJsonText)}</textarea>
+        </div>
+
+        <div class="f-group full">
+          <label><input type="checkbox" id="bcShowContacts" ${cfg.showContacts !== false ? 'checked' : ''}> Telefones para Contatos no Rodapé (1 por linha · formato: <code>Nome | Telefone(s)</code>)</label>
+          <textarea rows="4" id="bcContactsTxt" style="font-family:monospace;font-size:12px">${esc(contactsText)}</textarea>
+        </div>
+
+        <div class="f-group full" style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--linha);padding-top:10px">
+          <button type="button" class="btn" id="btnCancelBolCfg">Cancelar</button>
+          <button type="submit" class="btn pri"><i class="bi bi-check2"></i> Salvar Modelo da Igreja</button>
+        </div>
+      </form>
+    `);
+
+    document.getElementById('btnCancelBolCfg').onclick = ctx.closeModal;
+    document.getElementById('bolCfgForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const parseCsv = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+      const rosterFields = String(document.getElementById('bcRosterTxt').value || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map((line, i) => {
+        const [left, right] = line.split('::');
+        const parts = String(left || '').split('|').map(x => x.trim());
+        const group = parts.length > 1 ? parts[0] : '';
+        const label = parts.length > 1 ? parts.slice(1).join(' | ') : parts[0];
+        const id = IBJP.semAc((group ? group + '_' : '') + label).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || ('campo_' + i);
+        return { id, label, group, suggestions: parseCsv(right || '') };
+      });
+      const contacts = String(document.getElementById('bcContactsTxt').value || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+        const [name, phones] = line.split('|').map(x => x.trim());
+        return { name: name || '', phones: phones || '' };
+      }).filter(c => c.name || c.phones);
+
+      const sundayDefaults = {};
+      ['1', '2', '3', '4', '5'].forEach(k => {
+        sundayDefaults[k] = {
+          highlight: document.getElementById(`bcSunHl_${k}`).value.trim(),
+          morningLines: document.getElementById(`bcSunMorn_${k}`).value.split(/\r?\n/).map(x => x.trim()).filter(Boolean),
+          nightPreacher: document.getElementById(`bcSunPre_${k}`).value.trim(),
+          nightLeader: document.getElementById(`bcSunLid_${k}`).value.trim()
+        };
+      });
+
+      const nextCfg = {
+        enabled: document.getElementById('bcEnabled').checked,
+        showLogo: document.getElementById('bcLogo').checked,
+        showQrCode: document.getElementById('bcQr').checked,
+        includeExternalLayers: document.getElementById('bcExt').checked,
+        showSundayRoster: document.getElementById('bcShowRoster').checked,
+        showAffiliation: document.getElementById('bcShowAff').checked,
+        affiliation: document.getElementById('bcAff').value.trim(),
+        showThemeMotto: document.getElementById('bcShowTheme').checked,
+        yearTheme: document.getElementById('bcYearTheme').value.trim(),
+        yearMotto: document.getElementById('bcMotto').value.trim(),
+        yearMottoRef: document.getElementById('bcMottoRef').value.trim(),
+        midweekEnabled: document.getElementById('bcMidOn').checked,
+        midweekWeekday: Number(document.getElementById('bcMidDay').value),
+        midweekTitle: document.getElementById('bcMidTitle').value.trim(),
+        midweekTime: document.getElementById('bcMidTime').value.trim(),
+        preacherSuggestions: parseCsv(document.getElementById('bcPreSug').value),
+        leaderSuggestions: parseCsv(document.getElementById('bcLidSug').value),
+        sundayDefaults,
+        rosterFields,
+        showContacts: document.getElementById('bcShowContacts').checked,
+        contacts,
+        defaultFontScale: (bSt.draft && bSt.draft.fontScale) || cfg.defaultFontScale || 'normal',
+        defaultPrintLayout: cfg.defaultPrintLayout || 'colunas'
+      };
+
+      try {
+        const res = await IBJP.apiPost('save_settings', { settings: { bulletinConfig: nextCfg } });
+        ctx.closeModal();
+        ctx.applyAppData(res);
+        IBJP.toast('Modelo do Boletim da igreja salvo!');
+      } catch (err) {
+        IBJP.toast(err.message || 'Erro ao salvar modelo do boletim', 'bad');
+      }
+    };
+  }
+
+  function bindEvents(ctx) {
+    const d = ensureDraft(ctx);
+    const s = ctx.data.settings || {};
+    const slug = ctx.data.orgSlug || IBJP.getOrgSlug();
+
+    const changeMonth = (newYm) => {
+      if (!/^\d{4}-\d{2}$/.test(newYm)) return;
+      ensureDraft(ctx, newYm);
+      ctx.renderPage();
+    };
+
+    const el = id => document.getElementById(id);
+    if (el('btnBolPrevM')) el('btnBolPrevM').onclick = () => changeMonth(shiftYm(d.ym, -1));
+    if (el('btnBolNextM')) el('btnBolNextM').onclick = () => changeMonth(shiftYm(d.ym, 1));
+    if (el('inpBolYm')) el('inpBolYm').onchange = e => changeMonth(e.target.value);
+    document.querySelectorAll('[data-bol-open]').forEach(b => b.onclick = () => changeMonth(b.dataset.bolOpen));
+
+    if (el('btnBolSyncCal')) el('btnBolSyncCal').onclick = () => {
+      const settingsWithLayers = Object.assign({}, s, { _layers: ctx.data.layers || [] });
+      bSt.draft = IBJPBoletim.buildMonthDraft(d.ym, ctx.data.events || [], settingsWithLayers, slug, bSt.draft);
+      bSt.dirty = true;
+      ctx.renderPage();
+      IBJP.toast('Eventos do Calendário sincronizados neste boletim!');
+    };
+
+    if (el('btnBolRebuild')) el('btnBolRebuild').onclick = () => {
+      if (!confirm('Regerar este mês do zero usando o Calendário e as regras padrão da igreja? (As alterações não salvas serão substituídas.)')) return;
+      const settingsWithLayers = Object.assign({}, s, { _layers: ctx.data.layers || [] });
+      bSt.draft = IBJPBoletim.buildMonthDraft(d.ym, ctx.data.events || [], settingsWithLayers, slug, null);
+      bSt.dirty = true;
+      ctx.renderPage();
+      IBJP.toast('Boletim regerado a partir do Calendário!');
+    };
+
+    if (el('btnBolCfg')) el('btnBolCfg').onclick = () => openConfigModal(ctx);
+    if (el('btnBolSaveDraft')) el('btnBolSaveDraft').onclick = () => saveBulletinCloud(ctx, 'rascunho');
+    if (el('btnBolPublish')) el('btnBolPublish').onclick = () => saveBulletinCloud(ctx, 'publicado');
+    if (el('btnBolUnpub')) el('btnBolUnpub').onclick = () => saveBulletinCloud(ctx, 'rascunho');
+    if (el('btnBolPrint')) el('btnBolPrint').onclick = () => IBJPBoletim.openPrintWindow(bSt.draft, s, slug, 'colunas', bSt.draft.fontScale || 'normal');
+    if (el('btnBolZap')) el('btnBolZap').onclick = () => IBJP.openWhatsApp(IBJPBoletim.buildWhatsAppBulletinText(bSt.draft, s, slug));
+
+    if (el('btnPrevWeb')) el('btnPrevWeb').onclick = () => { bSt.previewMode = 'web'; ctx.renderPage(); };
+    if (el('btnPrevCols')) el('btnPrevCols').onclick = () => { bSt.previewMode = 'colunas'; ctx.renderPage(); };
+
+    if (el('selBolFontScale')) el('selBolFontScale').onchange = e => { bSt.draft.fontScale = e.target.value; bSt.dirty = true; refreshLivePreview(ctx); };
+    if (el('inpBolTitle')) el('inpBolTitle').oninput = e => { bSt.draft.monthTitle = e.target.value; bSt.dirty = true; refreshLivePreview(ctx); };
+    if (el('inpBolTheme')) el('inpBolTheme').oninput = e => { bSt.draft.monthTheme = e.target.value; bSt.dirty = true; refreshLivePreview(ctx); };
+    if (el('inpBolIssue')) el('inpBolIssue').onchange = e => { bSt.draft.issueDate = e.target.value; bSt.dirty = true; refreshLivePreview(ctx); };
+    if (el('inpBolNote')) el('inpBolNote').oninput = e => { bSt.draft.pastorNote = e.target.value; bSt.dirty = true; refreshLivePreview(ctx); };
+
+    if (el('btnBolAddEv')) el('btnBolAddEv').onclick = () => {
+      bSt.draft.items.push({
+        id: 'bi-ev-' + Date.now().toString(36),
+        type: 'event',
+        date: d.ym + '-01',
+        endDate: '',
+        title: 'Novo Evento / Programação',
+        details: '',
+        highlight: false,
+        sourceEventId: ''
+      });
+      bSt.dirty = true;
+      ctx.renderPage();
+    };
+
+    document.querySelectorAll('[data-bol-del]').forEach(btn => btn.onclick = () => {
+      const idx = Number(btn.dataset.bolDel);
+      bSt.draft.items.splice(idx, 1);
+      bSt.dirty = true;
+      ctx.renderPage();
+    });
+
+    document.querySelectorAll('[data-bf]').forEach(inp => {
+      const handler = () => {
+        const [idxStr, field] = inp.dataset.bf.split(':');
+        const it = bSt.draft.items[Number(idxStr)];
+        if (!it) return;
+        if (field === 'morningLines') it.morningLines = inp.value.split(/\r?\n/);
+        else if (field === 'highlight') it.highlight = inp.checked;
+        else it[field] = inp.value;
+        bSt.dirty = true;
+        refreshLivePreview(ctx);
+      };
+      inp.oninput = handler;
+      if (inp.type === 'checkbox' || inp.type === 'date') inp.onchange = handler;
+    });
+
+    document.querySelectorAll('[data-bros]').forEach(inp => {
+      inp.oninput = () => {
+        const [idxStr, fid] = inp.dataset.bros.split(':');
+        const it = bSt.draft.items[Number(idxStr)];
+        if (!it) return;
+        if (!it.roster) it.roster = {};
+        it.roster[fid] = inp.value;
+        bSt.dirty = true;
+        refreshLivePreview(ctx);
+      };
+    });
+  }
+
+  global.IBJPBoletimAdmin = { renderPage, bindEvents };
+})(window);

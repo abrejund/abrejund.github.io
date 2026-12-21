@@ -671,6 +671,7 @@
       <div class="topo-dir">
         <div id="statusChip" class="status-chip"><span class="dot"></span><span id="statusTxt">Carregando agenda...</span></div>
         <button id="btnHubOrgs" class="topo-btn" style="display:none" title="Trocar de igreja, associação ou ordem"><i class="bi bi-building"></i> Igrejas &amp; Agendas</button>
+        <a id="btnBoletimPub" class="topo-btn" href="boletim/" style="display:none" title="Ler ou imprimir o Boletim Mensal da igreja"><i class="bi bi-newspaper"></i> Boletim</a>
         <button id="btnTemaPub" class="topo-btn" title="Alternar claro/escuro"><i class="bi bi-circle-half"></i></button>
         <button id="btnZapSemana" class="topo-btn" title="Compartilhar programação da semana no WhatsApp"><i class="bi bi-whatsapp"></i> Semana</button>
         <a id="btnAdminLock" class="topo-btn" href="admin/" title="Área da Liderança (Login)" aria-label="Área da Liderança" style="opacity:.82;padding:6px 9px"><i class="bi bi-lock-fill"></i></a>
@@ -756,7 +757,7 @@
   </div>
 
   <script src="shared/config.js?v=2.0.4"></script>
-  <script src="shared/core.js?v=2.0.28"></script>
+  <script src="shared/core.js?v=2.0.29"></script>
   <script src="shared/planilha-mes.js?v=2.0.4"></script>
   <script>
   (function () {
@@ -857,6 +858,18 @@
 
       const hubList = Array.isArray(data.hubOrgs) ? data.hubOrgs : [];
       $('btnHubOrgs').style.display = hubList.length > 1 ? 'inline-flex' : 'none';
+
+      // Exibe o botão "Boletim" no App Público automaticamente quando houver um Boletim Mensal publicado!
+      const rawBols = (Array.isArray(data.bulletins) && data.bulletins.length)
+        ? data.bulletins
+        : (Array.isArray(s.bulletins) ? s.bulletins : []);
+      const pubBols = rawBols.filter(b => b && b.status === 'publicado');
+      const bolEnabled = !(s.bulletinConfig && s.bulletinConfig.enabled === false);
+      const btnBolPub = $('btnBoletimPub');
+      if (btnBolPub) {
+        btnBolPub.href = IBJP.withOrg('boletim/', activeSlug);
+        btnBolPub.style.display = (bolEnabled && pubBols.length > 0) ? 'inline-flex' : 'none';
+      }
 
       // Popula filtros
       const selMin = $('selMinisterio');

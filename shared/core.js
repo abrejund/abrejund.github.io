@@ -575,7 +575,7 @@
   }
 
   function buildOrgUrl(subpath, slug) {
-    const rootPath = window.location.pathname.replace(/\/(admin|cartaz|telao|manual)(\/.*)?$/, '/');
+    const rootPath = window.location.pathname.replace(/\/(admin|cartaz|telao|manual|boletim)(\/.*)?$/, '/');
     const cleanRoot = rootPath.endsWith('/') ? rootPath : rootPath + '/';
     const cleanSub = String(subpath || '').replace(/^\/+/, '');
     const full = `${window.location.origin}${cleanRoot}${cleanSub}`;
@@ -1232,6 +1232,8 @@
     delete_event: 'Excluindo evento da planilha...',
     delete_events_batch: 'Removendo eventos duplicados em lote...',
     save_settings: 'Salvando configurações na nuvem...',
+    save_bulletin: 'Salvando Boletim Mensal na nuvem...',
+    delete_bulletin: 'Excluindo Boletim Mensal...',
     sync_feeds: 'Sincronizando agendas cooperativas...',
     propagate_hub_feeds: 'Propagando atualizações para todas as igrejas do Hub...',
     clear_layer_manual_events: 'Limpando eventos manuais antigos...',
