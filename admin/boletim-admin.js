@@ -12,6 +12,7 @@
     ym: '',
     draft: null,
     dirty: false,
+    unlockedYm: '', // trava de segurança: boletim publicado só edita após desbloquear!
     previewMode: 'web', // web | colunas
     tabMobile: 'editor' // editor | preview
   };
@@ -50,10 +51,12 @@
       bSt.ym = '';
       bSt.draft = null;
       bSt.dirty = false;
+      bSt.unlockedYm = '';
     }
     const targetYm = forceYm || bSt.ym || defaultYmForOrg(ctx.data);
     if (!bSt.draft || bSt.ym !== targetYm) {
       bSt.ym = targetYm;
+      bSt.unlockedYm = '';
       const saved = getAllBulletins(ctx.data).find(b => b.ym === targetYm);
       const settingsWithLayers = Object.assign({}, ctx.data.settings || {}, { _layers: ctx.data.layers || [] });
       bSt.draft = saved
@@ -93,6 +96,7 @@
     const allSaved = getAllBulletins(ctx.data);
     const savedRec = allSaved.find(b => b.ym === d.ym);
     const isPub = d.status === 'publicado';
+    const isLocked = Boolean(isPub && bSt.unlockedYm !== d.ym);
     const [y, m] = d.ym.split('-').map(Number);
     const mName = `${IBJP.MESES[(m || 1) - 1]} de ${y}`;
     const pubUrl = IBJP.buildOrgUrl('boletim/?mes=' + encodeURIComponent(d.ym), slug);
@@ -203,12 +207,12 @@
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" class="btn sm" id="btnBolAiImport" style="background:linear-gradient(135deg,#7C3AED,#4F46E5);color:#fff;border-color:#6D28D9" title="Suba o boletim em Word (.docx), PDF, foto ou texto e a IA preenche todos os domingos, escalas e eventos automaticamente"><i class="bi bi-stars"></i> Importar Boletim (IA)</button>
-            <button type="button" class="btn sm" id="btnBolSyncCal" title="Puxa novos eventos do Calendário sem apagar o que você já editou"><i class="bi bi-arrow-repeat"></i> Puxar do Calendário</button>
+            <button type="button" class="btn sm" id="btnBolSyncCal" ${isLocked ? 'disabled' : ''} title="${isLocked ? 'Desbloqueie o boletim publicado abaixo para sincronizar' : 'Puxa novos eventos do Calendário sem apagar o que você já editou'}"><i class="bi bi-arrow-repeat"></i> Puxar do Calendário</button>
             <button type="button" class="btn sm" id="btnBolCfg" title="Configurar Tema do Ano, Regras por Domingo (1º..5º), Escalas e Contatos"><i class="bi bi-sliders"></i> Configurar Modelo</button>
-            <button type="button" class="btn sm" id="btnBolSaveDraft"><i class="bi bi-floppy"></i> Salvar Rascunho</button>
-            <button type="button" class="btn ${isPub ? 'warn' : 'ok'} sm" id="btnBolPublish">
-              <i class="bi bi-${isPub ? 'eye-slash' : 'globe2'}"></i> ${isPub ? 'Salvar & Manter Publicado' : 'Publicar Online'}
-            </button>
+            ${!isLocked ? `<button type="button" class="btn sm" id="btnBolSaveDraft"><i class="bi bi-floppy"></i> Salvar Rascunho</button>` : ''}
+            ${isLocked
+              ? `<button type="button" class="btn warn sm" id="btnBolUnlockTop" title="Libera este boletim publicado para fazer correções"><i class="bi bi-unlock-fill"></i> Desbloquear p/ Editar</button>`
+              : `<button type="button" class="btn ${isPub ? 'warn' : 'ok'} sm" id="btnBolPublish"><i class="bi bi-${isPub ? 'check2-circle' : 'globe2'}"></i> ${isPub ? 'Salvar & Travar Publicado' : 'Publicar Online'}</button>`}
             ${isPub ? `<button type="button" class="btn sm" id="btnBolUnpub" title="Volta o boletim para rascunho (oculta do link público)"><i class="bi bi-pause-circle"></i> Ocultar</button>` : ''}
             <button type="button" class="btn pri sm" id="btnBolPrint"><i class="bi bi-printer"></i> Imprimir / PDF</button>
             <button type="button" class="btn zap sm" id="btnBolZap"><i class="bi bi-whatsapp"></i> WhatsApp</button>
@@ -232,6 +236,22 @@
       <div style="display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:14px;align-items:start" class="bol-workspace">
         <!-- COLUNA ESQUERDA: EDITOR -->
         <div>
+          ${isLocked ? `
+            <div class="panel" style="margin-bottom:10px;padding:11px 14px;border-left:4px solid var(--ok);background:color-mix(in srgb, var(--ok) 7%, var(--card));display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div style="font-size:12px;color:var(--txt)">
+                <i class="bi bi-lock-fill" style="color:var(--ok)"></i> <strong>Boletim Publicado e Protegido:</strong> os campos estão travados contra alterações acidentais. Imprimir, WhatsApp e Ver Online funcionam normalmente.
+              </div>
+              <button type="button" class="btn warn sm" id="btnBolUnlock"><i class="bi bi-unlock-fill"></i> Desbloquear para Editar</button>
+            </div>
+          ` : (isPub ? `
+            <div class="panel" style="margin-bottom:10px;padding:10px 14px;border-left:4px solid #D97706;background:var(--warn-bg);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div style="font-size:12px;color:var(--warn-tx)">
+                <i class="bi bi-unlock-fill"></i> <strong>Edição desbloqueada neste boletim publicado.</strong> Ao concluir, clique em <em>Salvar &amp; Travar Publicado</em>.
+              </div>
+              <button type="button" class="btn sm" id="btnBolRelock"><i class="bi bi-lock"></i> Travar</button>
+            </div>
+          ` : '')}
+          <fieldset ${isLocked ? 'disabled' : ''} style="border:0;padding:0;margin:0;min-width:0;${isLocked ? 'opacity:.72' : ''}">
           <div class="panel" style="padding:13px 15px;margin-bottom:10px">
             <div class="panel-head" style="margin-bottom:8px">
               <h2><i class="bi bi-card-heading"></i> Cabeçalho &amp; Opções de ${esc(mName)}</h2>
@@ -269,6 +289,7 @@
           </div>
 
           <div id="bolItemsList">${itemsHtml || '<div class="panel" style="padding:22px;text-align:center;color:var(--mut)">Nenhum bloco neste mês. Clique em "Puxar do Calendário" ou "Adicionar Evento".</div>'}</div>
+          </fieldset>
         </div>
 
         <!-- COLUNA DIREITA: PRÉVIA AO VIVO -->
@@ -312,6 +333,7 @@
       const res = await IBJP.apiPost('save_bulletin', { bulletin: toSave });
       bSt.draft = toSave;
       bSt.dirty = false;
+      bSt.unlockedYm = '';
       ctx.applyAppData(res);
       IBJP.toast(res.message || (status === 'publicado' ? 'Boletim publicado online!' : 'Rascunho salvo!'));
     } catch (err) {
@@ -323,6 +345,7 @@
         const res2 = await IBJP.apiPost('save_settings', { settings: { bulletins: list } });
         bSt.draft = toSave;
         bSt.dirty = false;
+        bSt.unlockedYm = '';
         ctx.applyAppData(res2);
         IBJP.toast(status === 'publicado' ? 'Boletim publicado online!' : 'Rascunho do Boletim salvo!');
         return;
@@ -547,6 +570,24 @@
     if (el('inpBolYm')) el('inpBolYm').onchange = e => changeMonth(e.target.value);
     document.querySelectorAll('[data-bol-open]').forEach(b => b.onclick = () => changeMonth(b.dataset.bolOpen));
 
+    if (el('btnBolUnlock')) el('btnBolUnlock').onclick = () => {
+      bSt.unlockedYm = d.ym;
+      ctx.renderPage();
+      IBJP.toast('Boletim desbloqueado para edição. Salve ao concluir para travar novamente!', 'warn');
+    };
+    if (el('btnBolUnlockTop')) el('btnBolUnlockTop').onclick = () => {
+      bSt.unlockedYm = d.ym;
+      ctx.renderPage();
+      IBJP.toast('Boletim desbloqueado para edição. Salve ao concluir para travar novamente!', 'warn');
+    };
+    if (el('btnBolRelock')) el('btnBolRelock').onclick = () => {
+      if (bSt.dirty && !confirm('Existem alterações não salvas. Deseja travar e descartar essas alterações não salvas?')) return;
+      bSt.unlockedYm = '';
+      bSt.draft = null;
+      ensureDraft(ctx, d.ym);
+      ctx.renderPage();
+    };
+
     if (el('btnBolAiImport')) el('btnBolAiImport').onclick = () => openAiImportModal(ctx);
 
     if (el('btnBolSyncCal')) el('btnBolSyncCal').onclick = () => {
@@ -738,8 +779,13 @@
         }
         const b = r.bulletin;
         const ym = /^\d{4}-\d{2}$/.test(b.ym || '') ? b.ym : d.ym;
+        const alreadyPub = getAllBulletins(ctx.data).find(x => x.ym === ym && x.status === 'publicado');
+        if (alreadyPub && !confirm(`O Boletim de ${ym.slice(5, 7)}/${ym.slice(0, 4)} já está PUBLICADO online. Deseja carregar o conteúdo lido pela IA no editor para revisar? (Ele só será atualizado na nuvem quando você clicar em Salvar.)`)) {
+          return;
+        }
         const [y, m] = ym.split('-').map(Number);
         bSt.ym = ym;
+        bSt.unlockedYm = alreadyPub ? ym : '';
         bSt.draft = {
           ym,
           status: 'rascunho',
