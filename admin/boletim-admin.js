@@ -119,7 +119,7 @@
                 <strong style="font-size:13px">${IBJP.fmtDateBR(it.date)}</strong>
               </div>
               <div style="display:flex;gap:5px">
-                <button type="button" class="btn zap sm" data-bol-sun-zap="${idx}" title="Copiar / enviar lembrete da escala deste domingo no WhatsApp"><i class="bi bi-whatsapp"></i> Escala</button>
+                <button type="button" class="btn zap sm" data-bol-item-zap="${idx}" title="Copiar / enviar lembrete da escala deste domingo no WhatsApp"><i class="bi bi-whatsapp"></i> Escala</button>
                 <button type="button" class="btn danger sm" data-bol-del="${idx}" title="Remover este bloco"><i class="bi bi-trash"></i></button>
               </div>
             </div>
@@ -168,6 +168,8 @@
       }
 
       // Evento da semana / especial
+      const evRos = it.roster || {};
+      const filledEvRosCount = (cfg.rosterFields || []).filter(f => String(evRos[f.id] || '').trim()).length;
       return `
         <div class="panel" style="padding:11px 13px;margin-bottom:8px;border-left:4px solid ${it.highlight ? '#B91C1C' : '#64748B'}" data-bidx="${idx}">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px">
@@ -180,7 +182,10 @@
                 <span style="color:#B91C1C;font-weight:600">Destaque</span>
               </label>
             </div>
-            <button type="button" class="btn danger sm" data-bol-del="${idx}" title="Remover este item do boletim"><i class="bi bi-trash"></i></button>
+            <div style="display:flex;gap:5px">
+              ${it.highlight ? `<button type="button" class="btn zap sm" data-bol-item-zap="${idx}" title="Copiar / enviar lembrete e escala deste culto especial no WhatsApp"><i class="bi bi-whatsapp"></i> Lembrete</button>` : ''}
+              <button type="button" class="btn danger sm" data-bol-del="${idx}" title="Remover este item do boletim"><i class="bi bi-trash"></i></button>
+            </div>
           </div>
           <div class="form-grid" style="gap:7px">
             <div class="f-group full" style="margin:0">
@@ -189,6 +194,21 @@
             <div class="f-group full" style="margin:0">
               <textarea rows="2" data-bf="${idx}:details" placeholder="Detalhes, horário, pregador/dirigente ou sub-itens (1 por linha)...">${esc(it.details || '')}</textarea>
             </div>
+            ${(it.highlight && cfg.showSundayRoster && (cfg.rosterFields || []).length) ? `
+              <div class="f-group full" style="margin:2px 0 0">
+                <details ${filledEvRosCount ? 'open' : ''} style="background:var(--bg-subtle);border:1px solid var(--borda);border-radius:9px;padding:7px 10px">
+                  <summary style="cursor:pointer;font-size:11.5px;font-weight:700;color:var(--brand)"><i class="bi bi-people-fill"></i> Escala deste culto especial (opcional${filledEvRosCount ? ' · ' + filledEvRosCount + ' preenchido(s)' : ''})</summary>
+                  <div class="form-grid" style="gap:7px;margin-top:8px">
+                    ${cfg.rosterFields.map(f => `
+                      <div class="f-group" style="margin:0">
+                        <label style="font-size:10.5px">${f.group ? `<span style="color:var(--brand)">${esc(f.group)} ·</span> ` : ''}${esc(f.label)}</label>
+                        <input type="text" list="dl-ros-${esc(f.id)}" data-bros="${idx}:${esc(f.id)}" value="${esc(evRos[f.id] || '')}" placeholder="Opcional...">
+                      </div>
+                    `).join('')}
+                  </div>
+                </details>
+              </div>
+            ` : ''}
           </div>
         </div>
       `;
@@ -255,11 +275,18 @@
             </div>
           ` : '')}
           ${(() => {
-            const suns = (d.items || []).map((it, idx) => ({ it, idx })).filter(x => x.it.type === 'sunday');
-            if (!suns.length) return '';
+            const quickItems = (d.items || []).map((it, idx) => ({ it, idx })).filter(x => x.it.type === 'sunday' || x.it.highlight);
+            if (!quickItems.length) return '';
             return `<div class="panel" style="margin-bottom:10px;padding:9px 12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--bg-subtle)">
-              <span style="font-size:11.5px;font-weight:700;color:var(--mut)"><i class="bi bi-whatsapp" style="color:#16A34A"></i> Lembrete de Escala (Sábado):</span>
-              ${suns.map(({ it, idx }) => `<button type="button" class="btn sm" data-bol-sun-zap="${idx}" title="Enviar lembrete da escala do ${it.ordinal || ''}º Domingo (${IBJP.fmtDateBR(it.date)}) no WhatsApp" style="padding:4px 9px;font-size:11px"><i class="bi bi-whatsapp" style="color:#16A34A"></i> ${it.ordinal || ''}º Dom (${it.date.slice(8, 10)}/${it.date.slice(5, 7)})</button>`).join('')}
+              <span style="font-size:11.5px;font-weight:700;color:var(--mut)"><i class="bi bi-whatsapp" style="color:#16A34A"></i> Lembretes de Escala &amp; Cultos Especiais:</span>
+              ${quickItems.map(({ it, idx }) => {
+                const dtShort = it.date ? `${it.date.slice(8, 10)}/${it.date.slice(5, 7)}` : '';
+                if (it.type === 'sunday') {
+                  return `<button type="button" class="btn sm" data-bol-item-zap="${idx}" title="Ver / copiar lembrete da escala do ${it.ordinal || ''}º Domingo (${IBJP.fmtDateBR(it.date)})" style="padding:4px 9px;font-size:11px"><i class="bi bi-whatsapp" style="color:#16A34A"></i> ${it.ordinal || ''}º Dom (${dtShort})</button>`;
+                }
+                const shortTit = String(it.title || 'Especial').length > 22 ? String(it.title).slice(0, 21) + '…' : String(it.title || 'Especial');
+                return `<button type="button" class="btn sm" data-bol-item-zap="${idx}" title="Ver / copiar lembrete de ${esc(it.title || '')} (${IBJP.fmtDateBR(it.date)})" style="padding:4px 9px;font-size:11px;border-color:#FECACA;color:#991B1B"><i class="bi bi-star-fill" style="color:#B91C1C;font-size:10px"></i> ${dtShort} · ${esc(shortTit)}</button>`;
+              }).join('')}
             </div>`;
           })()}
           <fieldset ${isLocked ? 'disabled' : ''} style="border:0;padding:0;margin:0;min-width:0;${isLocked ? 'opacity:.72' : ''}">
@@ -639,7 +666,7 @@
     if (el('btnBolPublish')) el('btnBolPublish').onclick = () => saveBulletinCloud(ctx, 'publicado');
     if (el('btnBolUnpub')) el('btnBolUnpub').onclick = () => saveBulletinCloud(ctx, 'rascunho');
     if (el('btnBolPrint')) el('btnBolPrint').onclick = () => IBJPBoletim.openPrintWindow(bSt.draft, s, slug, 'colunas', bSt.draft.fontScale || 'normal');
-    if (el('btnBolZap')) el('btnBolZap').onclick = () => IBJP.openWhatsApp(IBJPBoletim.buildWhatsAppBulletinText(bSt.draft, s, slug));
+    if (el('btnBolZap')) el('btnBolZap').onclick = () => openWhatsAppShareModal(ctx, 'Boletim Mensal Completo (WhatsApp)', IBJPBoletim.buildWhatsAppBulletinText(bSt.draft, s, slug));
 
     if (el('btnPrevWeb')) el('btnPrevWeb').onclick = () => { bSt.previewMode = 'web'; ctx.renderPage(); };
     if (el('btnPrevCols')) el('btnPrevCols').onclick = () => { bSt.previewMode = 'colunas'; ctx.renderPage(); };
@@ -674,15 +701,14 @@
       IBJP.toast('Modelo de aviso inserido! Ajuste as datas/nomes conforme necessário.');
     });
 
-    document.querySelectorAll('[data-bol-sun-zap]').forEach(btn => btn.onclick = () => {
-      const it = (bSt.draft && bSt.draft.items) ? bSt.draft.items[Number(btn.dataset.bolSunZap)] : null;
-      if (!it || it.type !== 'sunday') return;
-      const msg = IBJPBoletim.buildWhatsAppSundayRosterText(it, bSt.draft, s, slug);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(msg).catch(() => {});
-      }
-      IBJP.openWhatsApp(msg);
-      IBJP.toast(`Lembrete do ${it.ordinal || ''}º Domingo pronto e copiado para o WhatsApp!`);
+    document.querySelectorAll('[data-bol-item-zap]').forEach(btn => btn.onclick = () => {
+      const it = (bSt.draft && bSt.draft.items) ? bSt.draft.items[Number(btn.dataset.bolItemZap)] : null;
+      if (!it) return;
+      const msg = IBJPBoletim.buildWhatsAppItemReminderText(it, bSt.draft, s, slug);
+      const label = it.type === 'sunday'
+        ? `Lembrete de Escala — ${it.ordinal || ''}º Domingo (${IBJP.fmtDateBR(it.date)})`
+        : `Lembrete de Culto Especial — ${it.title || ''} (${IBJP.fmtDateBR(it.date)})`;
+      openWhatsAppShareModal(ctx, label, msg);
     });
 
     if (el('btnBolAddEv')) el('btnBolAddEv').onclick = () => {
@@ -713,7 +739,12 @@
         const it = bSt.draft.items[Number(idxStr)];
         if (!it) return;
         if (field === 'morningLines') it.morningLines = inp.value.split(/\r?\n/);
-        else if (field === 'highlight') it.highlight = inp.checked;
+        else if (field === 'highlight') {
+          it.highlight = inp.checked;
+          bSt.dirty = true;
+          ctx.renderPage();
+          return;
+        }
         else it[field] = inp.value;
         bSt.dirty = true;
         refreshLivePreview(ctx);
@@ -876,6 +907,39 @@
           btn.innerHTML = '<i class="bi bi-stars"></i> Ler Boletim com IA';
         }
       }
+    };
+  }
+
+  function openWhatsAppShareModal(ctx, title, text) {
+    ctx.openModal(title, 'Revise ou ajuste o texto abaixo — você pode só copiar (para colar no WhatsApp Desktop do Windows) ou abrir direto no WhatsApp Web / Celular', `
+      <div class="form-grid" style="gap:10px">
+        <div class="f-group full" style="margin:0">
+          <textarea id="bolZapPreviewTxt" rows="13" style="font-family:inherit;font-size:12.5px;line-height:1.5">${esc(text)}</textarea>
+        </div>
+        <div class="f-group full" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--linha);padding-top:10px;margin:0">
+          <button type="button" class="btn" id="btnBolZapClose">Fechar</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn pri" id="btnBolZapCopy"><i class="bi bi-clipboard-check"></i> Copiar Texto (p/ WhatsApp Desktop)</button>
+            <button type="button" class="btn zap" id="btnBolZapOpenWeb"><i class="bi bi-whatsapp"></i> Abrir WhatsApp Web / Celular</button>
+          </div>
+        </div>
+      </div>
+    `);
+    document.getElementById('btnBolZapClose').onclick = ctx.closeModal;
+    document.getElementById('btnBolZapCopy').onclick = () => {
+      const val = document.getElementById('bolZapPreviewTxt').value;
+      navigator.clipboard.writeText(val).then(() => {
+        IBJP.toast('Mensagem copiada! Agora basta dar Ctrl+V no grupo do WhatsApp.');
+        ctx.closeModal();
+      }).catch(() => {
+        document.getElementById('bolZapPreviewTxt').select();
+        document.execCommand('copy');
+        IBJP.toast('Mensagem copiada! Agora basta dar Ctrl+V no WhatsApp.');
+      });
+    };
+    document.getElementById('btnBolZapOpenWeb').onclick = () => {
+      const val = document.getElementById('bolZapPreviewTxt').value;
+      IBJP.openWhatsApp(val);
     };
   }
 

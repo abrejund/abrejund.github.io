@@ -432,6 +432,17 @@
 
     // Evento da semana / especial
     const detLines = String(item.details || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const evFields = (item.highlight && cfg.showSundayRoster && item.roster && typeof item.roster === 'object')
+      ? (cfg.rosterFields || []).filter(f => String(item.roster[f.id] || '').trim())
+      : [];
+    const evRosterHtml = evFields.length ? `
+      <div class="bol-roster" style="margin-top:5px;padding-top:5px">
+        ${evFields.map(f => {
+          const prefix = f.group ? `<span class="r-grp">${esc(f.group)} ·</span> ` : '';
+          return `<div class="bol-r-item"><span class="r-lbl">${prefix}${esc(f.label)}:</span> <strong>${esc(String(item.roster[f.id]).trim())}</strong></div>`;
+        }).join('')}
+      </div>
+    ` : '';
     return `
       <article class="bol-card bol-ev ${item.highlight ? 'hl' : ''}">
         <div class="bol-ev-head">
@@ -443,6 +454,7 @@
             ${detLines.map(l => `<div>${esc(l)}</div>`).join('')}
           </div>
         ` : ''}
+        ${evRosterHtml}
       </article>
     `;
   }
@@ -869,6 +881,13 @@
       } else {
         const star = it.highlight ? '⭐ ' : '• ';
         lines.push(`${star}*${formatEventDateHeader(it)}* — ${it.title}${it.details ? ' (' + it.details.replace(/\r?\n/g, ' · ') + ')' : ''}`);
+        if (it.highlight && cfg.showSundayRoster && it.roster) {
+          const filledEv = (cfg.rosterFields || []).map(f => {
+            const v = String(it.roster[f.id] || '').trim();
+            return v ? `${f.group ? f.group + ' ' : ''}${f.label}: ${v}` : '';
+          }).filter(Boolean);
+          if (filledEv.length) lines.push(`  👥 _Escala:_ ${filledEv.join(' | ')}`);
+        }
       }
     });
 
@@ -1075,6 +1094,37 @@
     };
   }
 
+  function buildWhatsAppItemReminderText(item, bulletin, settings, orgSlug) {
+    if (item && item.type === 'sunday') {
+      return buildWhatsAppSundayRosterText(item, bulletin, settings, orgSlug);
+    }
+    const cfg = getDefaultConfig(settings, orgSlug);
+    const church = (settings && settings.churchName) || 'Igreja Batista';
+    const short = (settings && settings.shortName) || String(orgSlug || '').toUpperCase();
+    const lines = [
+      'Graça e paz! ⛪',
+      `*Lembrete — ${item.title}*`,
+      `📅 *${formatEventDateHeader(item)}*`,
+      `_${church} (${short})_`
+    ];
+    const detLines = String(item.details || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (detLines.length) {
+      lines.push('', '📌 *Programação / Detalhes:*');
+      detLines.forEach(l => lines.push(l.startsWith('•') || l.startsWith('-') ? l : `• ${l}`));
+    }
+    if (cfg.showSundayRoster && item.roster && typeof item.roster === 'object') {
+      const filled = (cfg.rosterFields || []).map(f => {
+        const v = String(item.roster[f.id] || '').trim();
+        return v ? `• ${f.group ? f.group + ' · ' : ''}${f.label}: ${v}` : '';
+      }).filter(Boolean);
+      if (filled.length) {
+        lines.push('', '👥 *Escala de Serviço:*', ...filled);
+      }
+    }
+    lines.push('', 'Que o Senhor abençoe grandemente este momento especial! 🙏');
+    return lines.join('\n');
+  }
+
   global.IBJPBoletim = {
     getDefaultConfig,
     getPresetIbjpDec2026,
@@ -1085,6 +1135,7 @@
     renderBulletinHTML,
     buildWhatsAppBulletinText,
     buildWhatsAppSundayRosterText,
+    buildWhatsAppItemReminderText,
     openPrintWindow
   };
 })(window);
