@@ -171,7 +171,7 @@
       const evRos = it.roster || {};
       const filledEvRosCount = (cfg.rosterFields || []).filter(f => String(evRos[f.id] || '').trim()).length;
       return `
-        <div class="panel" style="padding:11px 13px;margin-bottom:8px;border-left:4px solid ${it.highlight ? '#B91C1C' : '#64748B'}" data-bidx="${idx}">
+        <div class="panel" style="padding:11px 13px;margin-bottom:8px;border-left:4px solid ${it.highlight ? '#D97706' : '#64748B'}" data-bidx="${idx}">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
               <input type="date" data-bf="${idx}:date" value="${esc(it.date || '')}" style="padding:4px 7px;border:1px solid var(--borda);border-radius:7px;background:var(--input-bg);font-size:12px">
@@ -179,7 +179,7 @@
               <input type="date" data-bf="${idx}:endDate" value="${esc(it.endDate || '')}" title="Data fim (opcional para eventos de 2 ou mais dias)" style="padding:4px 7px;border:1px solid var(--borda);border-radius:7px;background:var(--input-bg);font-size:12px">
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:11.5px;cursor:pointer;margin-left:4px">
                 <input type="checkbox" data-bf="${idx}:highlight" ${it.highlight ? 'checked' : ''}>
-                <span style="color:#B91C1C;font-weight:600">Destaque</span>
+                <span style="color:#B45309;font-weight:700">★ Especial</span>
               </label>
             </div>
             <div style="display:flex;gap:5px">
@@ -285,7 +285,7 @@
                   return `<button type="button" class="btn sm" data-bol-item-zap="${idx}" title="Ver / copiar lembrete da escala do ${it.ordinal || ''}º Domingo (${IBJP.fmtDateBR(it.date)})" style="padding:4px 9px;font-size:11px"><i class="bi bi-whatsapp" style="color:#16A34A"></i> ${it.ordinal || ''}º Dom (${dtShort})</button>`;
                 }
                 const shortTit = String(it.title || 'Especial').length > 22 ? String(it.title).slice(0, 21) + '…' : String(it.title || 'Especial');
-                return `<button type="button" class="btn sm" data-bol-item-zap="${idx}" title="Ver / copiar lembrete de ${esc(it.title || '')} (${IBJP.fmtDateBR(it.date)})" style="padding:4px 9px;font-size:11px;border-color:#FECACA;color:#991B1B"><i class="bi bi-star-fill" style="color:#B91C1C;font-size:10px"></i> ${dtShort} · ${esc(shortTit)}</button>`;
+                return `<button type="button" class="btn sm" data-bol-item-zap="${idx}" title="Ver / copiar lembrete de ${esc(it.title || '')} (${IBJP.fmtDateBR(it.date)})" style="padding:4px 9px;font-size:11px;background:#FFFBF0;border-color:#F59E0B;color:#92400E"><i class="bi bi-star-fill" style="color:#D97706;font-size:10px"></i> ${dtShort} · ${esc(shortTit)}</button>`;
               }).join('')}
             </div>`;
           })()}

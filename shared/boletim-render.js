@@ -446,6 +446,7 @@
     return `
       <article class="bol-card bol-ev ${item.highlight ? 'hl' : ''}">
         <div class="bol-ev-head">
+          ${item.highlight ? '<span class="bol-sp-badge">★ Especial</span>' : ''}
           <span class="bol-ev-dt">${esc(formatEventDateHeader(item))}</span>
           <span class="bol-ev-tit">${esc(item.title)}</span>
         </div>
@@ -634,13 +635,26 @@
         border-left: 4px solid #64748B;
       }
       .bol-ev.hl {
-        border-left-color: #B91C1C;
-        background: #FEF2F2;
-        border-color: #FECACA;
+        border-left-color: #D97706;
+        background: #FFFBF0;
+        border-color: #FDE68A;
       }
-      .bol-ev-head { display: flex; flex-wrap: wrap; gap: 5px; align-items: baseline; }
+      .bol-ev-head { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+      .bol-sp-badge {
+        display: inline-block;
+        background: #FEF3C7;
+        color: #92400E;
+        border: 1px solid #F59E0B;
+        font-weight: 800;
+        font-size: .74em;
+        padding: 1px 6px;
+        border-radius: 999px;
+        text-transform: uppercase;
+        letter-spacing: .03em;
+      }
       .bol-ev-dt { font-weight: 800; color: var(--b-dark); font-size: .92em; }
-      .bol-ev.hl .bol-ev-dt, .bol-ev.hl .bol-ev-tit { color: #991B1B; }
+      .bol-ev.hl .bol-ev-dt { color: #B45309; }
+      .bol-ev.hl .bol-ev-tit { color: #78350F; }
       .bol-ev-tit { font-weight: 700; color: #0F172A; }
       .bol-ev-det { font-size: .9em; color: #334155; margin-top: 2px; padding-left: 2px; }
 
