@@ -64,7 +64,7 @@
 
     .f-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
     .f-group label { font-size: 11.5px; font-weight: 600; color: var(--txt2); }
-    .f-group input, .f-group select, .f-group textarea {
+    .f-group input:not([type="checkbox"]):not([type="radio"]), .f-group select, .f-group textarea {
       width: 100%;
       padding: 9px 12px;
       border: 1.5px solid var(--borda);
@@ -72,6 +72,24 @@
       background: var(--input-bg);
       font-size: 13px;
       outline: none;
+    }
+    .f-group input[type="checkbox"], .f-group input[type="radio"] {
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      margin: 0;
+      flex: none;
+      accent-color: var(--brand);
+      cursor: pointer;
+    }
+    .f-group label.chk-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--txt);
     }
     .f-group input:focus, .f-group select:focus, .f-group textarea:focus {
       border-color: var(--brand);
@@ -781,7 +799,7 @@
   <script src="../shared/qrcode-mini.js?v=2.0.4"></script>
   <script src="../shared/telao-render.js?v=2.0.4"></script>
   <script src="../shared/boletim-render.js?v=2.0.29"></script>
-  <script src="boletim-admin.js?v=2.0.29"></script>
+  <script src="boletim-admin.js?v=2.0.30"></script>
   <script src="admin.js?v=2.0.29"></script>
 </body>
 </html>

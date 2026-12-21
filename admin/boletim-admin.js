@@ -368,21 +368,21 @@
 
     ctx.openModal('Configurar Modelo do Boletim Mensal', 'Tudo é opcional e personalizável para sua igreja (reaproveitado em todos os meses)', `
       <form id="bolCfgForm" class="form-grid" style="gap:10px">
-        <div class="f-group full" style="display:flex;gap:12px;flex-wrap:wrap;background:var(--bg-subtle);padding:10px 12px;border-radius:10px">
-          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="bcEnabled" ${cfg.enabled !== false ? 'checked' : ''}> Exibir botão "Boletim" no App Público</label>
-          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="bcLogo" ${cfg.showLogo !== false ? 'checked' : ''}> Exibir Logo</label>
-          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="bcQr" ${cfg.showQrCode !== false ? 'checked' : ''}> Exibir QR Code da agenda</label>
-          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="bcExt" ${cfg.includeExternalLayers !== false ? 'checked' : ''}> Puxar datas ABREJUND/CBESP/OPBB</label>
-          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer"><input type="checkbox" id="bcShowRoster" ${cfg.showSundayRoster !== false ? 'checked' : ''}> Exibir Escala de Domingo</label>
+        <div class="f-group full" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px 14px;background:var(--bg-subtle);padding:12px 14px;border-radius:10px;border:1px solid var(--borda);margin-bottom:2px">
+          <label class="chk-lbl"><input type="checkbox" id="bcEnabled" ${cfg.enabled !== false ? 'checked' : ''}> <span>Exibir botão "Boletim" no App Público</span></label>
+          <label class="chk-lbl"><input type="checkbox" id="bcLogo" ${cfg.showLogo !== false ? 'checked' : ''}> <span>Exibir Logo da Igreja</span></label>
+          <label class="chk-lbl"><input type="checkbox" id="bcQr" ${cfg.showQrCode !== false ? 'checked' : ''}> <span>Exibir QR Code da agenda</span></label>
+          <label class="chk-lbl"><input type="checkbox" id="bcExt" ${cfg.includeExternalLayers !== false ? 'checked' : ''}> <span>Puxar datas ABREJUND / CBESP / OPBB</span></label>
+          <label class="chk-lbl"><input type="checkbox" id="bcShowRoster" ${cfg.showSundayRoster !== false ? 'checked' : ''}> <span>Exibir Escala de Domingo</span></label>
         </div>
 
         <div class="f-group full">
-          <label><input type="checkbox" id="bcShowAff" ${cfg.showAffiliation ? 'checked' : ''}> Filiação / Data de Organização (opcional)</label>
+          <label class="chk-lbl"><input type="checkbox" id="bcShowAff" ${cfg.showAffiliation ? 'checked' : ''}> <span>Filiação / Data de Organização (opcional)</span></label>
           <input type="text" id="bcAff" value="${esc(cfg.affiliation || '')}" placeholder="Ex.: Filiada à Convenção Batista Brasileira e organizada em 05/05/2001.">
         </div>
 
         <div class="f-group">
-          <label><input type="checkbox" id="bcShowTheme" ${cfg.showThemeMotto !== false ? 'checked' : ''}> Tema do Ano</label>
+          <label class="chk-lbl"><input type="checkbox" id="bcShowTheme" ${cfg.showThemeMotto !== false ? 'checked' : ''}> <span>Tema do Ano</span></label>
           <input type="text" id="bcYearTheme" value="${esc(cfg.yearTheme || '')}" placeholder="Ex.: COOPERAÇÃO PELA FÉ">
         </div>
         <div class="f-group">
@@ -395,13 +395,13 @@
         </div>
 
         <div class="f-group full" style="border-top:1px solid var(--linha);padding-top:10px">
-          <label><input type="checkbox" id="bcMidOn" ${cfg.midweekEnabled ? 'checked' : ''}> Gerar automaticamente Culto de Estudo / Oração na semana</label>
+          <label class="chk-lbl"><input type="checkbox" id="bcMidOn" ${cfg.midweekEnabled ? 'checked' : ''}> <span>Gerar automaticamente Culto de Estudo / Oração na semana</span></label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:5px">
-            <select id="bcMidDay" style="padding:6px 9px;border:1px solid var(--borda);border-radius:8px;background:var(--input-bg)">
+            <select id="bcMidDay" style="width:auto;min-width:130px;padding:7px 10px">
               ${['Domingo', '2ª-feira', '3ª-feira', '4ª-feira', '5ª-feira', '6ª-feira', 'Sábado'].map((dn, i) => `<option value="${i}" ${Number(cfg.midweekWeekday) === i ? 'selected' : ''}>${dn}</option>`).join('')}
             </select>
-            <input type="text" id="bcMidTitle" value="${esc(cfg.midweekTitle || 'Culto de estudo e oração')}" style="flex:1;min-width:190px">
-            <input type="time" id="bcMidTime" value="${esc(cfg.midweekTime || '20:00')}">
+            <input type="text" id="bcMidTitle" value="${esc(cfg.midweekTitle || 'Culto de estudo e oração')}" style="flex:1;min-width:190px;width:auto">
+            <input type="time" id="bcMidTime" value="${esc(cfg.midweekTime || '20:00')}" style="width:120px">
           </div>
         </div>
 
@@ -427,7 +427,7 @@
         </div>
 
         <div class="f-group full">
-          <label><input type="checkbox" id="bcShowContacts" ${cfg.showContacts !== false ? 'checked' : ''}> Telefones para Contatos no Rodapé (1 por linha · formato: <code>Nome | Telefone(s)</code>)</label>
+          <label class="chk-lbl"><input type="checkbox" id="bcShowContacts" ${cfg.showContacts !== false ? 'checked' : ''}> <span>Telefones para Contatos no Rodapé (1 por linha · formato: <code>Nome | Telefone(s)</code>)</span></label>
           <textarea rows="4" id="bcContactsTxt" style="font-family:monospace;font-size:12px">${esc(contactsText)}</textarea>
         </div>
 
