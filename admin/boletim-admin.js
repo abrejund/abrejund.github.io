@@ -56,9 +56,12 @@
       bSt.ym = targetYm;
       const saved = getAllBulletins(ctx.data).find(b => b.ym === targetYm);
       const settingsWithLayers = Object.assign({}, ctx.data.settings || {}, { _layers: ctx.data.layers || [] });
+      const isIbjpDec26 = targetYm === '2026-12' && (slug === 'ibjp' || String((ctx.data.settings && ctx.data.settings.shortName) || '').toUpperCase() === 'IBJP');
       bSt.draft = saved
         ? JSON.parse(JSON.stringify(saved))
-        : IBJPBoletim.buildMonthDraft(targetYm, ctx.data.events || [], settingsWithLayers, slug, null);
+        : (isIbjpDec26 && IBJPBoletim.getPresetIbjpDec2026
+            ? IBJPBoletim.getPresetIbjpDec2026()
+            : IBJPBoletim.buildMonthDraft(targetYm, ctx.data.events || [], settingsWithLayers, slug, null));
       bSt.dirty = false;
     }
     return bSt.draft;
@@ -202,6 +205,7 @@
             ${bSt.dirty ? '<span class="badge warn">Alterações não salvas</span>' : ''}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
+            ${(slug === 'ibjp' || String(s.shortName || '').toUpperCase() === 'IBJP') ? `<button type="button" class="btn sm" id="btnBolLoadDec26" title="Preenche automaticamente Dezembro/2026 com todos os dados do PDF original do Pastor"><i class="bi bi-file-earmark-text"></i> Carregar Dez/2026 (PDF Pastor)</button>` : ''}
             <button type="button" class="btn sm" id="btnBolSyncCal" title="Puxa novos eventos do Calendário sem apagar o que você já editou"><i class="bi bi-arrow-repeat"></i> Puxar do Calendário</button>
             <button type="button" class="btn sm" id="btnBolCfg" title="Configurar Tema do Ano, Regras por Domingo (1º..5º), Escalas e Contatos"><i class="bi bi-sliders"></i> Configurar Modelo</button>
             <button type="button" class="btn sm" id="btnBolSaveDraft"><i class="bi bi-floppy"></i> Salvar Rascunho</button>
@@ -518,6 +522,15 @@
     if (el('btnBolNextM')) el('btnBolNextM').onclick = () => changeMonth(shiftYm(d.ym, 1));
     if (el('inpBolYm')) el('inpBolYm').onchange = e => changeMonth(e.target.value);
     document.querySelectorAll('[data-bol-open]').forEach(b => b.onclick = () => changeMonth(b.dataset.bolOpen));
+
+    if (el('btnBolLoadDec26')) el('btnBolLoadDec26').onclick = () => {
+      if (!IBJPBoletim.getPresetIbjpDec2026) return;
+      bSt.ym = '2026-12';
+      bSt.draft = IBJPBoletim.getPresetIbjpDec2026();
+      bSt.dirty = true;
+      ctx.renderPage();
+      IBJP.toast('Boletim de Dezembro/2026 carregado do PDF do Pastor! Confira a prévia e clique em Salvar ou Publicar.');
+    };
 
     if (el('btnBolSyncCal')) el('btnBolSyncCal').onclick = () => {
       const settingsWithLayers = Object.assign({}, s, { _layers: ctx.data.layers || [] });

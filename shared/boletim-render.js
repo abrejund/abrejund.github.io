@@ -936,8 +936,69 @@
     w.document.close();
   }
 
+  function getPresetIbjpDec2026() {
+    return {
+      ym: '2026-12',
+      status: 'rascunho',
+      monthTitle: 'Programações do Mês de Dezembro/26',
+      monthTheme: 'Mês da Bíblia',
+      issueDate: '2026-12-03',
+      pastorNote: '',
+      fontScale: 'normal',
+      items: [
+        { id: 'ibjp-2612-01', type: 'event', date: '2026-12-01', endDate: '2026-12-02', title: 'Acampamento dos Embaixadores do Rei em Sumaré', details: '', highlight: false, sourceEventId: '' },
+        { id: 'ibjp-2612-02', type: 'event', date: '2026-12-03', endDate: '', title: 'Culto de estudo e oração', details: 'Irmão Tales e Pr. Edson.', highlight: false, sourceEventId: '' },
+        { id: 'ibjp-2612-03', type: 'event', date: '2026-12-05', endDate: '2026-12-06', title: 'Confraternização dos diáconos e família em Sumaré', details: '', highlight: false, sourceEventId: '' },
+        {
+          id: 'ibjp-2612-dom1', type: 'sunday', date: '2026-12-06', ordinal: 1,
+          highlightTitle: 'Momento Missionário na EBD', highlight: true,
+          morningLines: ['Das 09h00 às 09h50 – EBD – Pr. Monteiro.', 'Das 09h50 às 10h00 – Momento missionário.', 'Das 10h00 às 11h00 – EBD – Classes.'],
+          nightPreacher: 'Pr. Rogério', nightLeader: '',
+          roster: { infantil_0_3: 'Rita', infantil_4_9: 'Regiane', especiais: 'Ayslan e Levi', lm: 'Andinho', som: 'Carlos', imagens: 'EBD – Mateus e Aline' },
+          extraNotes: ''
+        },
+        { id: 'ibjp-2612-04', type: 'event', date: '2026-12-10', endDate: '', title: 'Culto de estudo e oração', details: 'Pr. Edson e irmã Regiane.', highlight: false, sourceEventId: '' },
+        { id: 'ibjp-2612-05', type: 'event', date: '2026-12-12', endDate: '', title: 'Programações de Sábado', details: '1º – Programação PG Teens às 14h30.\n2º – Festa de Natal no Recanto dos Avós.', highlight: false, sourceEventId: '' },
+        { id: 'ibjp-2612-06', type: 'event', date: '2026-12-12', endDate: '', title: 'Fechamento do calendário 2027', details: '3º – às 19h30 no templo.', highlight: true, sourceEventId: '' },
+        {
+          id: 'ibjp-2612-dom2', type: 'sunday', date: '2026-12-13', ordinal: 2,
+          highlightTitle: 'EBD na Casa SOS Natal', highlight: true,
+          morningLines: ['Das 09h30 às 10h30 – EBD na Casa SOS.', 'Das 09h00 às 10h00 – EBD – Suelir.', 'Das 10h00 às 11h00 – EBD – Classes.'],
+          nightPreacher: 'Pr. Edson', nightLeader: 'Irmão Rogério',
+          roster: { infantil_0_3: '', infantil_4_9: 'Raquel', especiais: 'Priscila', lm: 'Aguinaldo', som: 'Félix', imagens: 'EBD – Aline e Mateus' },
+          extraNotes: ''
+        },
+        { id: 'ibjp-2612-07', type: 'event', date: '2026-12-16', endDate: '', title: 'Reunião online da diretoria e pastores e 122º Aniversário da CBESP', details: 'às 19h30.', highlight: false, sourceEventId: '' },
+        { id: 'ibjp-2612-08', type: 'event', date: '2026-12-17', endDate: '', title: 'Culto de estudo e oração', details: 'Irmão Rogério e Pr. Edson.', highlight: false, sourceEventId: '' },
+        { id: 'ibjp-2612-09', type: 'event', date: '2026-12-18', endDate: '', title: 'Confraternização da MM', details: '', highlight: false, sourceEventId: '' },
+        { id: 'ibjp-2612-10', type: 'event', date: '2026-12-19', endDate: '', title: 'Programação especial dos jovens', details: '', highlight: false, sourceEventId: '' },
+        {
+          id: 'ibjp-2612-dom3', type: 'sunday', date: '2026-12-20', ordinal: 3,
+          highlightTitle: 'Culto Administrativo e Momento Missionário à noite', highlight: true,
+          morningLines: ['Das 09h00 às 09h20 – Abertura da EBD.', 'Das 09h20 às 10h00 – Culto administrativo.', 'Das 10h00 às 11h00 – EBD – Classes.'],
+          nightPreacher: 'Pr. Monteiro e momento missionário', nightLeader: '',
+          roster: { infantil_0_3: 'Júlia Barbosa', infantil_4_9: 'Vitória', especiais: 'Aguinaldo', lm: 'Irmão Aguinaldo', som: 'Irmão Neno', imagens: 'Mateus e Aline' },
+          extraNotes: ''
+        },
+        { id: 'ibjp-2612-11', type: 'event', date: '2026-12-24', endDate: '', title: 'Culto alusivo ao Natal', details: 'Culto programado pela Comissão de programações especiais (inclusive as músicas) às 20h00.', highlight: true, sourceEventId: '' },
+        { id: 'ibjp-2612-12', type: 'event', date: '2026-12-25', endDate: '', title: 'Natal em família', details: '', highlight: true, sourceEventId: '' },
+        {
+          id: 'ibjp-2612-dom4', type: 'sunday', date: '2026-12-27', ordinal: 4,
+          highlightTitle: 'Dia da Bíblia na EBD', highlight: true,
+          morningLines: ['Das 09h00 às 10h00 – EBD – Dia da Bíblia.', 'Das 10h00 às 11h00 – EBD – Classes.'],
+          nightPreacher: 'Pr. Edson', nightLeader: 'Irmão Rogério',
+          roster: { infantil_0_3: '', infantil_4_9: 'Rita', especiais: 'MM', lm: 'Irmã Priscila', som: 'Irmão Carlos', imagens: 'Aline e Mateus' },
+          extraNotes: ''
+        },
+        { id: 'ibjp-2612-13', type: 'event', date: '2026-12-31', endDate: '', title: 'Culto alusivo à Passagem de Ano — Ano Novo', details: 'Culto promovido pela Comissão de programações especiais às 22h00.\n• Culto especial\n• Celebração da Ceia do Senhor — Pr. Edson e diáconos irmãos Rogério e Regiane\n• Confraternização', highlight: true, sourceEventId: '' },
+        { id: 'ibjp-2612-14', type: 'event', date: '2027-01-01', endDate: '', title: 'Ano Novo em família', details: '', highlight: false, sourceEventId: '' }
+      ]
+    };
+  }
+
   global.IBJPBoletim = {
     getDefaultConfig,
+    getPresetIbjpDec2026,
     buildMonthDraft,
     formatShortDateBR,
     formatEventDateHeader,
