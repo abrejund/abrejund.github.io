@@ -276,7 +276,7 @@
     if (st.page === 'dashboard') root.innerHTML = renderDashboard();
     else if (st.page === 'calendario') root.innerHTML = renderCalendario();
     else if (st.page === 'boletim' && window.IBJPBoletimAdmin) {
-      const bolCtx = { data: st.data, applyAppData, renderPage, openModal, closeModal };
+      const bolCtx = { data: st.data, applyAppData, renderPage, openModal, closeModal, extractDocxTextFromFile };
       root.innerHTML = IBJPBoletimAdmin.renderPage(bolCtx);
       IBJPBoletimAdmin.bindEvents(bolCtx);
     }

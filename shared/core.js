@@ -1246,6 +1246,7 @@
     update_org: 'Atualizando organização no Hub...',
     switch_org: 'Alternando organização no Hub...',
     ai_extract: 'Analisando programação com IA...',
+    ai_extract_bulletin: 'Lendo Boletim do Pastor com IA...',
     send_test_email: 'Enviando e-mail HTML...',
     send_test_telegram: 'Enviando mensagem no Telegram...',
     preview_email: 'Gerando prévia do e-mail...',

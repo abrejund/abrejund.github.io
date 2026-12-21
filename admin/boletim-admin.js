@@ -56,12 +56,9 @@
       bSt.ym = targetYm;
       const saved = getAllBulletins(ctx.data).find(b => b.ym === targetYm);
       const settingsWithLayers = Object.assign({}, ctx.data.settings || {}, { _layers: ctx.data.layers || [] });
-      const isIbjpDec26 = targetYm === '2026-12' && (slug === 'ibjp' || String((ctx.data.settings && ctx.data.settings.shortName) || '').toUpperCase() === 'IBJP');
       bSt.draft = saved
         ? JSON.parse(JSON.stringify(saved))
-        : (isIbjpDec26 && IBJPBoletim.getPresetIbjpDec2026
-            ? IBJPBoletim.getPresetIbjpDec2026()
-            : IBJPBoletim.buildMonthDraft(targetYm, ctx.data.events || [], settingsWithLayers, slug, null));
+        : IBJPBoletim.buildMonthDraft(targetYm, ctx.data.events || [], settingsWithLayers, slug, null);
       bSt.dirty = false;
     }
     return bSt.draft;
@@ -205,7 +202,7 @@
             ${bSt.dirty ? '<span class="badge warn">Alterações não salvas</span>' : ''}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            ${(slug === 'ibjp' || String(s.shortName || '').toUpperCase() === 'IBJP') ? `<button type="button" class="btn sm" id="btnBolLoadDec26" title="Preenche automaticamente Dezembro/2026 com todos os dados do PDF original do Pastor"><i class="bi bi-file-earmark-text"></i> Carregar Dez/2026 (PDF Pastor)</button>` : ''}
+            <button type="button" class="btn sm" id="btnBolAiImport" style="background:linear-gradient(135deg,#7C3AED,#4F46E5);color:#fff;border-color:#6D28D9" title="Suba o boletim em Word (.docx), PDF, foto ou texto e a IA preenche todos os domingos, escalas e eventos automaticamente"><i class="bi bi-stars"></i> Importar Boletim (IA)</button>
             <button type="button" class="btn sm" id="btnBolSyncCal" title="Puxa novos eventos do Calendário sem apagar o que você já editou"><i class="bi bi-arrow-repeat"></i> Puxar do Calendário</button>
             <button type="button" class="btn sm" id="btnBolCfg" title="Configurar Tema do Ano, Regras por Domingo (1º..5º), Escalas e Contatos"><i class="bi bi-sliders"></i> Configurar Modelo</button>
             <button type="button" class="btn sm" id="btnBolSaveDraft"><i class="bi bi-floppy"></i> Salvar Rascunho</button>
@@ -523,14 +520,7 @@
     if (el('inpBolYm')) el('inpBolYm').onchange = e => changeMonth(e.target.value);
     document.querySelectorAll('[data-bol-open]').forEach(b => b.onclick = () => changeMonth(b.dataset.bolOpen));
 
-    if (el('btnBolLoadDec26')) el('btnBolLoadDec26').onclick = () => {
-      if (!IBJPBoletim.getPresetIbjpDec2026) return;
-      bSt.ym = '2026-12';
-      bSt.draft = IBJPBoletim.getPresetIbjpDec2026();
-      bSt.dirty = true;
-      ctx.renderPage();
-      IBJP.toast('Boletim de Dezembro/2026 carregado do PDF do Pastor! Confira a prévia e clique em Salvar ou Publicar.');
-    };
+    if (el('btnBolAiImport')) el('btnBolAiImport').onclick = () => openAiImportModal(ctx);
 
     if (el('btnBolSyncCal')) el('btnBolSyncCal').onclick = () => {
       const settingsWithLayers = Object.assign({}, s, { _layers: ctx.data.layers || [] });
@@ -613,6 +603,144 @@
         refreshLivePreview(ctx);
       };
     });
+  }
+
+  function openAiImportModal(ctx) {
+    const d = ensureDraft(ctx);
+    const s = ctx.data.settings || {};
+    const slug = ctx.data.orgSlug || IBJP.getOrgSlug();
+    const cfg = IBJPBoletim.getDefaultConfig(s, slug);
+    let aiFileBase64 = '';
+    let aiFileMime = '';
+    let aiFileName = '';
+
+    ctx.openModal('Importar Boletim com Inteligência Artificial', 'Suba o boletim do pastor em Word (.docx), PDF, foto ou cole o texto — a IA preenche o editor automaticamente para você revisar', `
+      <div class="form-grid" style="gap:10px">
+        <div class="f-group full" style="margin:0">
+          <div id="bolAiDrop" style="border:2px dashed var(--borda);border-radius:12px;padding:18px 14px;text-align:center;cursor:pointer;background:var(--bg-subtle)">
+            <i class="bi bi-cloud-arrow-up" style="font-size:26px;color:var(--brand);display:block;margin-bottom:4px"></i>
+            <strong style="font-size:13px">Clique ou arraste o Boletim aqui</strong>
+            <div style="font-size:11.5px;color:var(--mut);margin-top:2px">Aceita <b>Word (.docx)</b>, <b>PDF (.pdf)</b> ou <b>Foto (.jpg / .png / .webp)</b></div>
+            <div id="bolAiFileBadge" style="margin-top:6px;font-size:12px;font-weight:700;color:var(--brand)"></div>
+            <input type="file" id="bolAiFile" accept=".docx,.pdf,image/png,image/jpeg,image/webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none">
+          </div>
+        </div>
+
+        <div class="f-group full" style="margin:0">
+          <label>Ou cole o texto do boletim (copiado do Word ou WhatsApp):</label>
+          <textarea id="bolAiText" rows="7" placeholder="Cole aqui a programação do mês, escalas dos domingos, avisos..."></textarea>
+        </div>
+
+        <div class="f-group full" style="margin:0;font-size:11.5px;color:var(--mut)">
+          <i class="bi bi-info-circle"></i> A IA identifica automaticamente o mês, cada Domingo (1º ao 5º), horários da EBD, Ministração da Palavra, Dirigente, todas as escalas configuradas da igreja e datas especiais — e carrega tudo no editor para você revisar antes de salvar ou publicar.
+        </div>
+
+        <div class="f-group full" style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--linha);padding-top:10px;margin:0">
+          <button type="button" class="btn" id="btnBolAiCancel">Cancelar</button>
+          <button type="button" class="btn pri" id="btnBolAiRun" style="background:linear-gradient(135deg,#7C3AED,#4F46E5);border-color:#6D28D9"><i class="bi bi-stars"></i> Ler Boletim com IA</button>
+        </div>
+      </div>
+    `);
+
+    const drop = document.getElementById('bolAiDrop');
+    const inpFile = document.getElementById('bolAiFile');
+    const badge = document.getElementById('bolAiFileBadge');
+    const txtEl = document.getElementById('bolAiText');
+
+    async function handleFile(f) {
+      if (!f) return;
+      const name = f.name || '';
+      if (/\.doc$/i.test(name)) {
+        aiFileBase64 = ''; aiFileMime = ''; aiFileName = '';
+        badge.textContent = '';
+        IBJP.toast('Word antigo (.doc) não é aceito diretamente. No Word, salve como ".docx" ou "PDF", ou copie e cole o texto abaixo.', 'warn', { duration: 7500 });
+        return;
+      }
+      if (/\.docx$/i.test(name) && typeof ctx.extractDocxTextFromFile === 'function') {
+        aiFileBase64 = ''; aiFileMime = ''; aiFileName = name;
+        badge.textContent = '⏳ Lendo documento Word (.docx)...';
+        try {
+          const text = await ctx.extractDocxTextFromFile(f);
+          if (!text || !text.trim()) throw new Error('Documento Word vazio ou contendo apenas imagens.');
+          txtEl.value = text;
+          badge.textContent = `✓ Word lido: ${name} (${text.split(/\n+/).length} linhas prontas para a IA!)`;
+        } catch (err) {
+          badge.textContent = '';
+          IBJP.toast(err.message || 'Não foi possível ler o .docx', 'bad');
+        }
+        return;
+      }
+      aiFileName = name;
+      aiFileMime = /\.pdf$/i.test(name) ? 'application/pdf' : (/\.png$/i.test(name) ? 'image/png' : (/\.webp$/i.test(name) ? 'image/webp' : (f.type || 'image/jpeg')));
+      badge.textContent = `⏳ Preparando ${name}...`;
+      const rd = new FileReader();
+      rd.onload = () => {
+        const resStr = String(rd.result || '');
+        aiFileBase64 = resStr.includes(',') ? resStr.split(',')[1] : resStr;
+        badge.textContent = `✓ Arquivo pronto: ${name}`;
+      };
+      rd.readAsDataURL(f);
+    }
+
+    drop.onclick = () => inpFile.click();
+    drop.ondragover = e => { e.preventDefault(); drop.style.borderColor = 'var(--brand)'; };
+    drop.ondragleave = () => { drop.style.borderColor = 'var(--borda)'; };
+    drop.ondrop = e => { e.preventDefault(); drop.style.borderColor = 'var(--borda)'; handleFile(e.dataTransfer.files[0]); };
+    inpFile.onchange = e => handleFile(e.target.files[0]);
+
+    document.getElementById('btnBolAiCancel').onclick = ctx.closeModal;
+    document.getElementById('btnBolAiRun').onclick = async () => {
+      const text = String(txtEl.value || '').trim();
+      if (!text && !aiFileBase64) {
+        IBJP.toast('Envie um arquivo (.docx, PDF ou foto) ou cole o texto do boletim.', 'warn');
+        return;
+      }
+      const btn = document.getElementById('btnBolAiRun');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Analisando com IA...';
+      try {
+        const r = await IBJP.apiPost('ai_extract_bulletin', {
+          text,
+          fileBase64: aiFileBase64,
+          mimeType: aiFileMime,
+          defaultYm: d.ym,
+          rosterFields: cfg.rosterFields || []
+        });
+        if (!r || !r.bulletin || !Array.isArray(r.bulletin.items) || !r.bulletin.items.length) {
+          throw new Error('A IA não encontrou datas ou blocos de programação nesse arquivo.');
+        }
+        const b = r.bulletin;
+        const ym = /^\d{4}-\d{2}$/.test(b.ym || '') ? b.ym : d.ym;
+        const [y, m] = ym.split('-').map(Number);
+        bSt.ym = ym;
+        bSt.draft = {
+          ym,
+          status: 'rascunho',
+          monthTitle: b.monthTitle || `Programações do Mês de ${IBJP.MESES[(m || 1) - 1]}/${String(y).slice(-2)}`,
+          monthTheme: b.monthTheme || (s.monthlyThemes && s.monthlyThemes[String(m)]) || '',
+          issueDate: b.issueDate || IBJP.todayISO(),
+          pastorNote: b.pastorNote || '',
+          fontScale: cfg.defaultFontScale || 'normal',
+          items: b.items
+        };
+        bSt.dirty = true;
+        ctx.closeModal();
+        ctx.renderPage();
+        IBJP.toast(`Boletim carregado pela IA (${r.engine || 'Gemini'}) com ${b.items.length} bloco(s)! Revise a prévia e clique em Salvar ou Publicar.`, 'ok', { duration: 6500 });
+      } catch (err) {
+        const msg = String(err.message || '');
+        if (/desconhecida|ai_extract_bulletin/i.test(msg)) {
+          IBJP.toast('Atualize e implante a nova versão do gas/Codigo.gs no Apps Script para ativar o Importador de Boletim com IA!', 'warn', { duration: 8500 });
+        } else {
+          IBJP.toast(msg || 'Erro ao analisar boletim com IA.', 'bad');
+        }
+      } finally {
+        if (btn && document.body.contains(btn)) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="bi bi-stars"></i> Ler Boletim com IA';
+        }
+      }
+    };
   }
 
   global.IBJPBoletimAdmin = { renderPage, bindEvents };
