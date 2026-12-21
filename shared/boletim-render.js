@@ -44,6 +44,7 @@
       yearMotto: ibjp ? 'Tenham o mesmo modo de pensar, o mesmo amor, um só espírito e uma só atitude.' : (settings && settings.verse ? settings.verse : ''),
       yearMottoRef: ibjp ? 'Filipenses 2.2' : '',
       showQrCode: true,
+      showBirthdays: false,
       defaultFontScale: 'normal', // normal | grande
       defaultPrintLayout: 'colunas', // colunas | livreto | vertical
       includeExternalLayers: true,
@@ -183,6 +184,7 @@
       monthTheme: monthTheme,
       issueDate: IBJP.todayISO(),
       pastorNote: '',
+      birthdays: '',
       fontScale: cfg.defaultFontScale || 'normal',
       items: []
     };
@@ -445,6 +447,22 @@
     `;
   }
 
+  function renderBirthdaysBlock(bulletin, cfg) {
+    const raw = String((bulletin && bulletin.birthdays) || '').trim();
+    if (!raw) return '';
+    if (cfg && cfg.showBirthdays === false && !raw) return '';
+    const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (!lines.length) return '';
+    return `
+      <section class="bol-bday">
+        <div class="bol-bday-tit">🎂 Aniversariantes do Mês</div>
+        <div class="bol-bday-grid">
+          ${lines.map(l => `<div class="bol-bday-item">${esc(l)}</div>`).join('')}
+        </div>
+      </section>
+    `;
+  }
+
   function renderFooterBlock(bulletin, settings, cfg, orgSlug, opts) {
     const clickable = !(opts && opts.forPrint);
     const city = String((settings && settings.cityState) || 'Várzea Paulista').split('/')[0].trim();
@@ -577,6 +595,19 @@
       }
       .bol-note-lbl { font-size: .78em; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--b-dark); margin-bottom: 2px; }
       .bol-note-txt { font-size: .92em; white-space: pre-wrap; color: #1E293B; }
+
+      .bol-bday {
+        margin-top: 8px;
+        border: 1px solid #E2E8F0;
+        border-left: 4px solid var(--b-acc);
+        border-radius: 10px;
+        padding: 8px 11px;
+        background: #FFFBF5;
+        break-inside: avoid;
+      }
+      .bol-bday-tit { font-size: .84em; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--b-dark); margin-bottom: 4px; }
+      .bol-bday-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 10px; }
+      .bol-bday-item { font-size: .88em; color: #334155; }
 
       .bol-card {
         border: 1px solid #E2E8F0;
@@ -738,6 +769,7 @@
     const items = (bulletin && Array.isArray(bulletin.items)) ? bulletin.items : [];
 
     const headHtml = renderHeaderBlock(bulletin, settings, cfg, orgSlug);
+    const bdayHtml = cfg.showBirthdays !== false || (bulletin && bulletin.birthdays && bulletin.birthdays.trim()) ? renderBirthdaysBlock(bulletin, cfg) : '';
     const footHtml = renderFooterBlock(bulletin, settings, cfg, orgSlug, o);
     const blocks = items.map(it => ({
       weight: it.type === 'sunday' ? 3.2 : 1.15,
@@ -762,6 +794,7 @@
         else p4.push(b.html);
         accW += b.weight;
       });
+      if (bdayHtml) p4.push(bdayHtml);
       p4.push(footHtml);
 
       // Imposição Frente e Verso (virar na borda curta): Folha 1 = [Pág 4 | Pág 1], Folha 2 = [Pág 2 | Pág 3]
@@ -784,6 +817,7 @@
         <div class="bol-doc bol-cols">
           ${headHtml}
           ${blocks.map(b => b.html).join('')}
+          ${bdayHtml}
           ${footHtml}
         </div>
       `;
@@ -794,6 +828,7 @@
       <div class="bol-doc">
         ${headHtml}
         ${blocks.map(b => b.html).join('')}
+        ${bdayHtml}
         ${footHtml}
       </div>
     `;
@@ -837,12 +872,56 @@
       }
     });
 
+    if (bulletin.birthdays && bulletin.birthdays.trim()) {
+      lines.push('', '🎂 *Aniversariantes do Mês:*');
+      bulletin.birthdays.trim().split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(l => lines.push(`• ${l}`));
+    }
+
     if (cfg.showContacts && (cfg.contacts || []).length) {
       lines.push('', '📞 *Contatos:*');
       cfg.contacts.forEach(c => { if (c.name || c.phones) lines.push(`• ${c.name}: ${c.phones}`); });
     }
     const bolUrl = IBJP.buildOrgUrl('boletim/', orgSlug);
     lines.push('', `📖 Veja o boletim bonito no celular: ${bolUrl}`);
+    return lines.join('\n');
+  }
+
+  function buildWhatsAppSundayRosterText(item, bulletin, settings, orgSlug) {
+    const cfg = getDefaultConfig(settings, orgSlug);
+    const church = (settings && settings.churchName) || 'Igreja Batista';
+    const short = (settings && settings.shortName) || String(orgSlug || '').toUpperCase();
+    const lines = [
+      'Graça e paz! ⛪',
+      `*Lembrete da Escala — ${item.ordinal || ''}º Domingo (${formatShortDateBR(item.date)})*`,
+      `_${church} (${short})_`
+    ];
+    if (item.highlightTitle) lines.push(`✨ *Destaque:* ${item.highlightTitle}`);
+
+    const mLines = (Array.isArray(item.morningLines) ? item.morningLines : []).map(s => String(s || '').trim()).filter(Boolean);
+    if (mLines.length) {
+      lines.push('', '☀️ *Manhã / EBD:*');
+      mLines.forEach(l => lines.push(`• ${l}`));
+    }
+    if (item.nightPreacher || item.nightLeader) {
+      const np = [
+        item.nightPreacher ? `${item.nightPreacher}${item.nightLeader ? ' (Palavra)' : ''}` : '',
+        item.nightLeader ? `Dirigente: ${item.nightLeader}` : ''
+      ].filter(Boolean).join(' · ');
+      lines.push('', `🌙 *Culto da Noite:* ${np}`);
+    }
+    if (cfg.showSundayRoster && (cfg.rosterFields || []).length) {
+      const rLines = (cfg.rosterFields || []).map(f => {
+        const v = String((item.roster && item.roster[f.id]) || '').trim();
+        return `• ${f.group ? f.group + ' · ' : ''}${f.label}: ${v || '_(a definir)_'}`;
+      });
+      if (rLines.length) {
+        lines.push('', '👥 *Escala de Serviço:*', ...rLines);
+      }
+    }
+    if (item.extraNotes && item.extraNotes.trim()) {
+      lines.push('', `📌 *Obs.:* ${item.extraNotes.trim()}`);
+    }
+    lines.push('', 'Que o Senhor abençoe grandemente o serviço de cada irmão(ã)! 🙏');
     return lines.join('\n');
   }
 
@@ -1005,6 +1084,7 @@
     getBulletinCSS,
     renderBulletinHTML,
     buildWhatsAppBulletinText,
+    buildWhatsAppSundayRosterText,
     openPrintWindow
   };
 })(window);

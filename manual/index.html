@@ -529,7 +529,7 @@
         <a class="toc-card" href="#cap-gestao">
           <span class="num">Capítulo 3</span>
           <b>Pastores, Secretárias &amp; Admin</b>
-          <span>Aprovações, Planilha 1–31, Importar Word (.docx)/PDF com IA, Duplicidades, Telão 16:9 e Cartaz A4.</span>
+          <span>Aprovações, Planilha 1–31, Importar Word/PDF com IA, Boletim Mensal, Telão 16:9 e Cartaz A4.</span>
         </a>
         <a class="toc-card" href="#cap-superadmin">
           <span class="num">Capítulo 4</span>
@@ -558,6 +558,7 @@
           <li><strong>No Android (Chrome):</strong> toque no banner <strong>"Instalar Agenda"</strong> na parte inferior da tela (ou nos três pontinhos <code>⋮</code> → <em>Adicionar à tela inicial</em>).</li>
           <li><strong>No iPhone (Safari):</strong> toque no botão <strong>Compartilhar</strong> (quadrado com seta para cima) → <strong>Adicionar à Tela de Início</strong>.</li>
           <li><strong>Funciona até offline:</strong> depois de aberto uma vez, o app guarda os eventos no aparelho e pode ser consultado mesmo sem internet.</li>
+          <li><strong>Boletim Mensal da Igreja:</strong> quando a igreja publica o boletim do mês, um cartão de destaque e o botão <strong>Boletim do Mês</strong> aparecem logo no topo — com opção <em>Letra Grande</em>, telefones clicáveis (WhatsApp/ligação) e botão <em>Imprimir / PDF</em>.</li>
           <li><strong>Salvar evento na agenda do celular:</strong> toque em qualquer evento para ver endereço, horário e descrição — depois toque em <strong>"Salvar na minha agenda (.ics)"</strong> ou <strong>"Compartilhar no WhatsApp"</strong>.</li>
         </ol>
         <div class="phone-pair">
@@ -622,6 +623,7 @@
           <li><strong>Como abrir o Login:</strong> acesse o link <code>/admin/</code> da sua igreja (ex.: <code>abrejund.github.io/admin/?org=ibjp</code>) ou clique no ícone do <strong>cadeado 🔒</strong> no canto superior direito (ou rodapé) do App Público.</li>
           <li><strong>1º Acesso (Troca obrigatória):</strong> digite o <em>Usuário</em> e a <em>Senha Temporária</em> recebidos no convite. O sistema pedirá imediatamente que você crie sua <strong>senha pessoal</strong> (mín. 6 caracteres, gravada com criptografia irreversível) e informe seu <strong>e-mail de recuperação</strong>.</li>
           <li><strong>Botão "Conta" (rodapé do menu lateral):</strong> a qualquer momento você pode clicar em <strong>Conta</strong> para atualizar seu e-mail ou alterar sua senha.</li>
+          <li><strong>Instalar o Painel Admin como App (PWA):</strong> no topo do Painel (ou na barra do navegador Chrome/Edge/Safari), clique em <strong>Instalar App</strong> para fixar o ícone administrativo direto no celular ou na área de trabalho do PC.</li>
           <li><strong>Esqueci minha senha:</strong> na tela de login, clique em <em>"Esqueci minha senha"</em> → informe seu usuário ou e-mail → digite o <strong>código de 6 dígitos</strong> recebido no e-mail (confira também <em>Spam / Promoções</em>) e escolha uma nova senha.</li>
         </ol>
         <div class="tip-box info">
@@ -691,7 +693,7 @@
           <li><strong>Mover evento arrastando e soltando:</strong> na visão <em>Mês</em> ou <em>Planilha 1–31</em>, basta <strong>arrastar um evento para outro dia</strong> (ou para outra linha de espaço/ministério) — se soltar errado, clique em <strong>Desfazer</strong> no aviso que aparece no canto da tela!</li>
           <li><strong>Recorrência automática:</strong> ao criar cultos ou reuniões mensais/semanais, escolha <em>Recorrência</em> (ex.: "1º Domingo Ceia" × 12 meses) para gerar o ano inteiro de uma vez.</li>
           <li><strong>Compartilhar no Mural Regional:</strong> ao editar um evento aberto às coirmãs (como <em>Aniversário da Igreja</em> ou conferências), marque <strong>"Compartilhar no Mural Regional"</strong> para divulgar automaticamente na ABREJUND.</li>
-          <li><strong>Exportações prontas:</strong> clique em <strong>Excel (.xlsx)</strong>, <strong>PDF A4 Paisagem</strong> (para reuniões/mural) ou <strong>PDF Celular</strong> (formato vertical ideal para WhatsApp).</li>
+          <li><strong>Exportações respeitando filtros e período:</strong> clique em <strong>Excel</strong>, <strong>Imprimir A4</strong> (paisagem com logo da igreja e opção de <em>Avisos / Recado Pastoral</em>) ou <strong>PDF Celular</strong> — os botões respeitam automaticamente todos os filtros ativos <strong>e</strong> o recorte da aba aberta (somente o Mês atual, o Ano, Próximos 30 dias ou Lista completa).</li>
           <li><strong>Botão "Duplicidades / Lotes":</strong> abre o gerenciador com 2 abas — <em>Duplicidades</em> (mantém o Confirmado/Feed oficial e marca só as cópias) e <em>Pré-agendados / Lotes IA</em> (apaga um lote errado em 1 clique).</li>
         </ul>
         <div class="fig-box">
@@ -721,35 +723,57 @@
       </div>
 
       <div class="step-card">
-        <h3><span class="badge-step">Passo 3.4</span> Divulgação em 1 Clique: WhatsApp, Telão 16:9 e Cartaz A4 QR Code</h3>
-        <p>Cadastrou uma vez no calendário, a divulgação sai pronta em todos os canais:</p>
+        <h3><span class="badge-step">Passo 3.4</span> Boletim Mensal da Igreja: Editor Ao Vivo, IA, Cadeado e Impressão</h3>
+        <p>No menu <strong>Boletim Mensal</strong>, pastores e secretárias montam o folheto mensal da igreja com visual moderno, pronto para <strong>ler no celular</strong>, <strong>enviar no WhatsApp</strong> ou <strong>imprimir</strong>:</p>
         <ul class="step-list">
-          <li><strong>WhatsApp da Semana:</strong> clique no botão verde <strong>Semana</strong> (topo) ou acesse <em>Avisos &amp; Envios → WhatsApp 1-Clique</em>. A mensagem já sai formatada com emojis e quebras de linha preservadas (e copiada no <code>Ctrl+V</code>).</li>
-          <li><strong>Telão / Projetor (16:9 Full HD):</strong> em <em>Avisos &amp; Envios → Telão / Projetor</em>, escolha o estilo (Vinho, Noite ou Claro), adicione um aviso de última hora opcional e baixe o <strong>PNG 1920×1080</strong> (pronto para Holyrics, EasyWorship, PowerPoint ou OBS) ou abra o <strong>Modo Telão</strong> ao vivo.</li>
-          <li><strong>Cartaz A4 com QR Code:</strong> no menu lateral, clique em <strong>Cartaz A4 QR Code</strong> e imprima para o mural da igreja — quem apontar a câmera do celular já abre direto a agenda da igreja!</li>
+          <li><strong>Puxa do Calendário + Regras por Domingo:</strong> gera automaticamente os eventos do mês, os <strong>1º ao 5º Domingo</strong> (com sugestões padrão de pregadores, horários da EBD e cultos da semana) e campos configuráveis de <strong>Escala</strong> (<em>Culto Infantil, Especiais, L.M., Som, Imagens</em>), separando <em>Ministração da Palavra</em> e <em>Dirigente</em>.</li>
+          <li><strong>Importar Boletim (IA):</strong> se o pastor preferir continuar escrevendo no <strong>Word (.docx)</strong>, <strong>PDF</strong> ou <strong>WhatsApp</strong>, basta clicar em <strong><i class="bi bi-stars"></i> Importar Boletim (IA)</strong> — a IA lê tudo e preenche o editor automaticamente para revisão.</li>
+          <li><strong>Modelos de Aviso &amp; Aniversariantes:</strong> insira em 1 clique avisos prontos (<em>Férias Pastorais, Ceia do Senhor, Missões, Assembleia</em>) e ative, se desejar, o bloco opcional de <strong>Aniversariantes do Mês</strong> em <em>Configurar Modelo</em> (onde também há seletor de <strong>Tema &amp; Divisa CBESP/CBB</strong>).</li>
+          <li><strong>Lembrete de Escala no Sábado (WhatsApp):</strong> a barra de lembretes envia em 1 clique a escala daquele domingo específico no grupo dos voluntários!</li>
+          <li><strong>Proteção por Cadeado (🔒):</strong> após clicar em <strong>Publicar Online</strong>, o boletim fica travado contra edições acidentais (basta clicar em <em>Desbloquear para Editar</em> quando precisar corrigir).</li>
+          <li><strong>3 formatos de impressão + Letra Grande:</strong> escolha entre <strong>2 Colunas (Tradicional)</strong>, <strong>Livreto Dobrado (Frente e Verso A5)</strong> ou <strong>PDF Celular</strong>, com opção <strong>A+ Fonte Grande</strong>.</li>
         </ul>
         <div class="fig-box">
-          <div class="fig-frame"><img src="img/11_admin_avisos_telao.png" alt="Gerador de Slides Telão 16:9 Full HD" loading="lazy"></div>
-          <div class="fig-cap"><b>Figura 3.4</b> — Gerador de slides <em>Telão 16:9 Full HD</em> pronto para projetor, Holyrics ou EasyWorship</div>
+          <div class="fig-frame"><img src="img/16_admin_boletim_mensal.png" alt="Editor do Boletim Mensal com Prévia Ao Vivo, IA e Lembretes de Escala" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 3.4</b> — <em>Boletim Mensal</em>: editor lado a lado com Prévia Ao Vivo, Importar com IA, modelos de aviso e lembretes de escala</div>
         </div>
         <div class="fig-box" style="margin-top:14px">
-          <div class="fig-frame"><img src="img/13_cartaz_a4_qrcode.png" alt="Cartaz A4 com QR Code para mural" loading="lazy"></div>
-          <div class="fig-cap"><b>Figura 3.5</b> — <em>Cartaz A4 com QR Code</em> gerado automaticamente com a identidade visual da igreja</div>
+          <div class="fig-frame"><img src="img/17_pub_boletim_online.png" alt="Boletim Mensal Online no App Público da Igreja" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 3.5</b> — Página pública do <em>Boletim Mensal</em>: leitura confortável (<em>Letra Grande</em>), telefones clicáveis, QR Code e <em>Imprimir / PDF</em></div>
         </div>
       </div>
 
       <div class="step-card">
-        <h3><span class="badge-step">Passo 3.5</span> Configurações: Identidade Visual, Espaços, Feeds e Usuários &amp; Perfis</h3>
+        <h3><span class="badge-step">Passo 3.5</span> Divulgação em 1 Clique: WhatsApp, Telão 16:9, Cartaz A4 e Controle de E-mail</h3>
+        <p>Cadastrou uma vez no calendário, a divulgação sai pronta em todos os canais:</p>
+        <ul class="step-list">
+          <li><strong>WhatsApp da Semana:</strong> clique no botão verde <strong>Semana</strong> (topo) ou acesse <em>Avisos &amp; Envios → WhatsApp 1-Clique</em>. A mensagem já sai formatada com emojis e quebras de linha preservadas (e copiada no <code>Ctrl+V</code>).</li>
+          <li><strong>Telão / Projetor (16:9 Full HD):</strong> em <em>Avisos &amp; Envios → Telão / Projetor</em>, escolha o estilo (Vinho, Noite ou Claro — ideal para projetor em salão claro), adicione um aviso de última hora opcional e baixe o <strong>PNG 1920×1080</strong> (pronto para Holyrics, EasyWorship, PowerPoint ou OBS) ou abra o <strong>Modo Telão</strong> em tela cheia (funciona em TVs e projetores).</li>
+          <li><strong>Cartaz A4 com QR Code:</strong> no menu lateral, clique em <strong>Cartaz A4 QR Code</strong> e imprima para o mural da igreja — quem apontar a câmera do celular já abre direto a agenda da igreja!</li>
+          <li><strong>Controle de E-mails em 1 Clique:</strong> em <em>Avisos &amp; Envios → E-mail HTML</em> (ou <em>Agendamentos</em>), ative ou pause rapidamente o resumo semanal por e-mail — a recuperação de senha (OTP) continua sempre ativa.</li>
+        </ul>
+        <div class="fig-box">
+          <div class="fig-frame"><img src="img/11_admin_avisos_telao.png" alt="Gerador de Slides Telão 16:9 Full HD" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 3.6</b> — Gerador de slides <em>Telão 16:9 Full HD</em> pronto para TV, projetor, Holyrics ou EasyWorship</div>
+        </div>
+        <div class="fig-box" style="margin-top:14px">
+          <div class="fig-frame"><img src="img/13_cartaz_a4_qrcode.png" alt="Cartaz A4 com QR Code para mural" loading="lazy"></div>
+          <div class="fig-cap"><b>Figura 3.7</b> — <em>Cartaz A4 com QR Code</em> gerado automaticamente com a identidade visual da igreja</div>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <h3><span class="badge-step">Passo 3.6</span> Configurações: Identidade Visual, Espaços, Feeds e Usuários &amp; Perfis</h3>
         <p>Em <strong>Configurações</strong> (exclusivo do Administrador), você personaliza toda a igreja sem depender de programador:</p>
         <ul class="step-list">
-          <li><strong>Identidade &amp; Cores:</strong> nome, endereço, horários dos cultos regulares, versículo, temas mensais, logo e paleta de cores (reflete na hora no App, Telão e Cartaz).</li>
+          <li><strong>Identidade &amp; Cores:</strong> nome, endereço, horários dos cultos regulares, versículo, temas mensais, logo e paleta de cores (reflete na hora no App, Boletim, Telão e Cartaz).</li>
           <li><strong>Ministérios e Espaços Físicos:</strong> cadastre departamentos e marque quais espaços são <em>Exclusivos</em> (para ativar o bloqueio de conflito vermelho).</li>
           <li><strong>Agendas Externas (Feeds):</strong> conecte feeds cooperativos (<code>hub://abrejund</code>, <code>hub://opbb</code>, <code>hub://cbesp-destaques</code>, <code>hub://cbesp-cbb</code> ou links <code>.ics</code>) e clique em <strong>Sincronizar Feeds Agora</strong>.</li>
           <li><strong>Usuários &amp; Perfis:</strong> personalize exatamente quais menus cada perfil enxerga (<em>Secretaria</em>, <em>Pastor</em>, <em>Líder</em>, <em>Mídia</em>) e clique em <strong>+ Novo Usuário</strong> (ou <strong>Enviar / Resetar</strong>) para gerar a senha temporária com <strong>convite pronto para enviar no WhatsApp</strong>.</li>
         </ul>
         <div class="fig-box">
           <div class="fig-frame"><img src="img/12_admin_config_usuarios.png" alt="Configurações de Perfis e Usuários" loading="lazy"></div>
-          <div class="fig-cap"><b>Figura 3.6</b> — <em>Configurações → Usuários &amp; Perfis</em>: matriz de permissões dinâmicas e convite pronto</div>
+          <div class="fig-cap"><b>Figura 3.8</b> — <em>Configurações → Usuários &amp; Perfis</em>: matriz de permissões dinâmicas e convite pronto</div>
         </div>
       </div>
     </section>

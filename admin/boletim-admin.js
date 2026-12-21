@@ -118,7 +118,10 @@
                 <span class="badge brand">${it.ordinal || ''}º Domingo</span>
                 <strong style="font-size:13px">${IBJP.fmtDateBR(it.date)}</strong>
               </div>
-              <button type="button" class="btn danger sm" data-bol-del="${idx}" title="Remover este bloco"><i class="bi bi-trash"></i></button>
+              <div style="display:flex;gap:5px">
+                <button type="button" class="btn zap sm" data-bol-sun-zap="${idx}" title="Copiar / enviar lembrete da escala deste domingo no WhatsApp"><i class="bi bi-whatsapp"></i> Escala</button>
+                <button type="button" class="btn danger sm" data-bol-del="${idx}" title="Remover este bloco"><i class="bi bi-trash"></i></button>
+              </div>
             </div>
 
             <div class="form-grid" style="gap:8px">
@@ -251,6 +254,14 @@
               <button type="button" class="btn sm" id="btnBolRelock"><i class="bi bi-lock"></i> Travar</button>
             </div>
           ` : '')}
+          ${(() => {
+            const suns = (d.items || []).map((it, idx) => ({ it, idx })).filter(x => x.it.type === 'sunday');
+            if (!suns.length) return '';
+            return `<div class="panel" style="margin-bottom:10px;padding:9px 12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--bg-subtle)">
+              <span style="font-size:11.5px;font-weight:700;color:var(--mut)"><i class="bi bi-whatsapp" style="color:#16A34A"></i> Lembrete de Escala (Sábado):</span>
+              ${suns.map(({ it, idx }) => `<button type="button" class="btn sm" data-bol-sun-zap="${idx}" title="Enviar lembrete da escala do ${it.ordinal || ''}º Domingo (${IBJP.fmtDateBR(it.date)}) no WhatsApp" style="padding:4px 9px;font-size:11px"><i class="bi bi-whatsapp" style="color:#16A34A"></i> ${it.ordinal || ''}º Dom (${it.date.slice(8, 10)}/${it.date.slice(5, 7)})</button>`).join('')}
+            </div>`;
+          })()}
           <fieldset ${isLocked ? 'disabled' : ''} style="border:0;padding:0;margin:0;min-width:0;${isLocked ? 'opacity:.72' : ''}">
           <div class="panel" style="padding:13px 15px;margin-bottom:10px">
             <div class="panel-head" style="margin-bottom:8px">
@@ -274,9 +285,23 @@
                 <input type="date" id="inpBolIssue" value="${esc(d.issueDate || IBJP.todayISO())}">
               </div>
               <div class="f-group full" style="margin:0">
-                <label>Avisos / Palavra Pastoral (opcional — deixe vazio para ocultar)</label>
-                <textarea rows="2" id="inpBolNote" placeholder="Ex.: Lembramos a todos do Culto de Oração às quintas-feiras...">${esc(d.pastorNote || '')}</textarea>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:3px">
+                  <label style="margin:0">Avisos / Palavra Pastoral (opcional — deixe vazio para ocultar)</label>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap">
+                    <button type="button" class="btn ghost sm" data-bol-note-tpl="ferias" style="padding:2px 7px;font-size:10.5px">+ Férias Pastorais</button>
+                    <button type="button" class="btn ghost sm" data-bol-note-tpl="ceia" style="padding:2px 7px;font-size:10.5px">+ Ceia do Senhor</button>
+                    <button type="button" class="btn ghost sm" data-bol-note-tpl="missoes" style="padding:2px 7px;font-size:10.5px">+ Missões</button>
+                    <button type="button" class="btn ghost sm" data-bol-note-tpl="assembleia" style="padding:2px 7px;font-size:10.5px">+ Assembleia</button>
+                  </div>
+                </div>
+                <textarea rows="2" id="inpBolNote" placeholder="Ex.: Férias Pastorais, avisos especiais ou palavra do pastor...">${esc(d.pastorNote || '')}</textarea>
               </div>
+              ${(cfg.showBirthdays || (d.birthdays && d.birthdays.trim())) ? `
+                <div class="f-group full" style="margin:4px 0 0">
+                  <label>🎂 Aniversariantes do Mês (opcional — 1 por linha, ex.: <code>05/01 – Irmã Maria</code>)</label>
+                  <textarea rows="3" id="inpBolBdays" placeholder="03/01 – Nome&#10;12/01 – Nome">${esc(d.birthdays || '')}</textarea>
+                </div>
+              ` : ''}
             </div>
           </div>
 
@@ -398,6 +423,7 @@
           <label class="chk-lbl"><input type="checkbox" id="bcQr" ${cfg.showQrCode !== false ? 'checked' : ''}> <span>Exibir QR Code da agenda</span></label>
           <label class="chk-lbl"><input type="checkbox" id="bcExt" ${cfg.includeExternalLayers !== false ? 'checked' : ''}> <span>Puxar datas ABREJUND / CBESP / OPBB</span></label>
           <label class="chk-lbl"><input type="checkbox" id="bcShowRoster" ${cfg.showSundayRoster !== false ? 'checked' : ''}> <span>Exibir Escala de Domingo</span></label>
+          <label class="chk-lbl"><input type="checkbox" id="bcShowBdays" ${cfg.showBirthdays ? 'checked' : ''}> <span>Bloco "Aniversariantes do Mês" (opcional)</span></label>
         </div>
 
         <div class="f-group full">
@@ -520,6 +546,7 @@
         enabled: document.getElementById('bcEnabled').checked,
         showLogo: document.getElementById('bcLogo').checked,
         showQrCode: document.getElementById('bcQr').checked,
+        showBirthdays: document.getElementById('bcShowBdays').checked,
         includeExternalLayers: document.getElementById('bcExt').checked,
         showSundayRoster: document.getElementById('bcShowRoster').checked,
         showAffiliation: document.getElementById('bcShowAff').checked,
@@ -622,6 +649,41 @@
     if (el('inpBolTheme')) el('inpBolTheme').oninput = e => { bSt.draft.monthTheme = e.target.value; bSt.dirty = true; refreshLivePreview(ctx); };
     if (el('inpBolIssue')) el('inpBolIssue').onchange = e => { bSt.draft.issueDate = e.target.value; bSt.dirty = true; refreshLivePreview(ctx); };
     if (el('inpBolNote')) el('inpBolNote').oninput = e => { bSt.draft.pastorNote = e.target.value; bSt.dirty = true; refreshLivePreview(ctx); };
+    if (el('inpBolBdays')) el('inpBolBdays').oninput = e => { bSt.draft.birthdays = e.target.value; bSt.dirty = true; refreshLivePreview(ctx); };
+
+    const cfgNow = IBJPBoletim.getDefaultConfig(s, slug);
+    const cList = (cfgNow.contacts || []).filter(c => c && c.name);
+    const pTitular = (cList[0] && cList[0].name) || 'Pastor [Nome]';
+    const pCobertura = cList.slice(1, 3).map(c => c.phones ? `${c.name} (${c.phones})` : c.name).join(' ou ') || '[Pastor/Líder de plantão e telefone]';
+    const NOTE_TPLS = {
+      ferias: `Férias Pastorais: O ${pTitular} estará em merecido período de férias de __/__ a __/__. Oremos por seu descanso e renovação! Em caso de necessidade pastoral neste período, entre em contato com ${pCobertura}.`,
+      ceia: 'Ceia do Senhor: Preparemos o nosso coração em oração para celebrarmos juntos a Ceia do Senhor no próximo culto especial.',
+      missoes: 'Campanha de Missões: Vamos orar, divulgar e contribuir com alegria para o avanço do Evangelho em nossa região, estado e nação!',
+      assembleia: 'Assembleia da Igreja: Convidamos todos os membros para nossa Assembleia Ordinária logo após o culto/EBD. Sua presença é muito importante!'
+    };
+    document.querySelectorAll('[data-bol-note-tpl]').forEach(btn => btn.onclick = () => {
+      const tpl = NOTE_TPLS[btn.dataset.bolNoteTpl];
+      if (!tpl || !el('inpBolNote')) return;
+      const cur = el('inpBolNote').value.trim();
+      const next = cur ? (cur + '\n\n' + tpl) : tpl;
+      el('inpBolNote').value = next;
+      bSt.draft.pastorNote = next;
+      bSt.dirty = true;
+      refreshLivePreview(ctx);
+      el('inpBolNote').focus();
+      IBJP.toast('Modelo de aviso inserido! Ajuste as datas/nomes conforme necessário.');
+    });
+
+    document.querySelectorAll('[data-bol-sun-zap]').forEach(btn => btn.onclick = () => {
+      const it = (bSt.draft && bSt.draft.items) ? bSt.draft.items[Number(btn.dataset.bolSunZap)] : null;
+      if (!it || it.type !== 'sunday') return;
+      const msg = IBJPBoletim.buildWhatsAppSundayRosterText(it, bSt.draft, s, slug);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(msg).catch(() => {});
+      }
+      IBJP.openWhatsApp(msg);
+      IBJP.toast(`Lembrete do ${it.ordinal || ''}º Domingo pronto e copiado para o WhatsApp!`);
+    });
 
     if (el('btnBolAddEv')) el('btnBolAddEv').onclick = () => {
       bSt.draft.items.push({
@@ -793,6 +855,7 @@
           monthTheme: b.monthTheme || (s.monthlyThemes && s.monthlyThemes[String(m)]) || '',
           issueDate: b.issueDate || IBJP.todayISO(),
           pastorNote: b.pastorNote || '',
+          birthdays: b.birthdays || '',
           fontScale: cfg.defaultFontScale || 'normal',
           items: b.items
         };
