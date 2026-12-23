@@ -652,6 +652,7 @@
             })() : ''}
             <button class="btn xls sm" id="btnExpXls" title="Exporta para Excel respeitando o período e filtros ativos"><i class="bi bi-file-earmark-excel"></i> Excel (${currentExportScopeShort()})</button>
             <button class="btn pdf sm" id="btnExpPdfA4" title="Imprimir / Salvar PDF A4 Paisagem respeitando o período e filtros ativos"><i class="bi bi-printer"></i> Imprimir A4 (${currentExportScopeShort()})</button>
+            <button class="btn sm" id="btnExpPdfBol" title="PDF estilo Boletim em 2 colunas (compacto para grupo do boletim e pastores)"><i class="bi bi-columns-gap"></i> PDF Boletim (${currentExportScopeShort()})</button>
             <button class="btn sm" id="btnExpPdfMob" title="Imprimir / Salvar PDF em Cartões para Celular / WhatsApp respeitando os filtros ativos"><i class="bi bi-phone"></i> PDF Celular (${currentExportScopeShort()})</button>
           </div>
         </div>
@@ -2922,6 +2923,7 @@ Dia 29/05/2027 - Ensaio Geral de Louvor às 19:30h no Templo">${IBJP.escH(st.aiT
     if ($('selCalSt')) $('selCalSt').onchange = e => { st.statusFilter = e.target.value; renderPage(); };
     if ($('btnExpXls')) $('btnExpXls').onclick = () => IBJP.exportXLSX(getExportEvents(), st.data.settings, st.lookup, currentFilterLabel());
     if ($('btnExpPdfA4')) $('btnExpPdfA4').onclick = () => IBJP.printCalendarPDF(getExportEvents(), st.data.settings, st.lookup, 'a4', currentFilterLabel());
+    if ($('btnExpPdfBol')) $('btnExpPdfBol').onclick = () => IBJP.printCalendarPDF(getExportEvents(), st.data.settings, st.lookup, 'boletim', currentFilterLabel());
     if ($('btnExpPdfMob')) $('btnExpPdfMob').onclick = () => IBJP.printCalendarPDF(getExportEvents(), st.data.settings, st.lookup, 'mobile', currentFilterLabel());
 
     // Importação IA

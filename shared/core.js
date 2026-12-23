@@ -911,14 +911,41 @@
     });
 
     const isMobile = mode === 'mobile';
-    const pageRule = isMobile
-      ? '@page { size: A4 portrait; margin: 10mm 12mm 12mm 12mm; }'
-      : '@page { size: A4 landscape; margin: 10mm 11mm 11mm 11mm; }';
+    const isBoletim = mode === 'boletim';
+    const pageRule = isBoletim
+      ? '@page { size: A4 landscape; margin: 10mm 11mm 10mm 11mm; }'
+      : (isMobile
+        ? '@page { size: A4 portrait; margin: 10mm 12mm 12mm 12mm; }'
+        : '@page { size: A4 landscape; margin: 10mm 11mm 11mm 11mm; }');
 
     const filterParts = String(filterLabel || 'Todos os eventos').split(' · ').filter(Boolean);
     const filterChipsHtml = filterParts.map(p => `<span class="flt-chip">${escH(p)}</span>`).join('');
 
-    const sectionsHtml = [...byMonth.entries()].map(([ym, list]) => {
+    const sectionsHtml = isBoletim
+      ? `<div class="bol-cols">${[...byMonth.entries()].map(([ym, list]) => {
+          const [y, m] = ym.split('-').map(Number);
+          const theme = settings && settings.monthlyThemes && settings.monthlyThemes[String(m)];
+          return `<section class="bol-sec">
+            <div class="bol-mhead">
+              <h2>${MESES[m - 1].toUpperCase()} ${y}${theme ? ` — ${escH(theme.toUpperCase())}` : ''}</h2>
+            </div>
+            <ul class="bol-list">
+              ${list.map(ev => {
+                const lay = lookup.layer(ev.layer);
+                const hasEnd = ev.endDate && ev.endDate !== ev.startDate;
+                const dIni = fmtDateBR(ev.startDate);
+                const dTxt = hasEnd ? `De ${dIni.slice(0, 2)} a ${fmtDateBR(ev.endDate)}` : `Dia ${dIni}`;
+                const dow = DIAS_SEM[weekday(ev.startDate)];
+                const hr = (!ev.allDay && ev.startTime) ? ` às ${ev.startTime.replace(':', 'h')}` : '';
+                const loc = ev.locationText ? ` (${ev.locationText})` : '';
+                const extTag = !lookup.isPrimaryLayer(ev.layer) ? ` <span class="bol-tag" style="color:${lay.color};border-color:${lay.color}">${escH(lay.short)}</span>` : '';
+                const hi = /anivers[aá]rio.*(igreja|ibjp)|batismo|p[aá]scoa/i.test(ev.title) ? ' bol-hi' : '';
+                return `<li class="${hi}"><b>${dTxt}</b> – ${hasEnd ? '' : dow + ' – '}${escH(ev.title)}${hr}${escH(loc)}.${extTag}</li>`;
+              }).join('')}
+            </ul>
+          </section>`;
+        }).join('')}</div>`
+      : [...byMonth.entries()].map(([ym, list]) => {
       const [y, m] = ym.split('-').map(Number);
       const theme = settings && settings.monthlyThemes && settings.monthlyThemes[String(m)];
       if (isMobile) {
@@ -1018,7 +1045,7 @@
     ].filter(Boolean);
 
     w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
-      <title>PDF ${isMobile ? 'Celular' : 'A4 Paisagem'} — ${escH(church)}</title>
+      <title>PDF ${isBoletim ? 'Boletim 2 Colunas' : (isMobile ? 'Celular' : 'A4 Paisagem')} — ${escH(church)}</title>
       <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
       <style>
         ${pageRule}
@@ -1095,6 +1122,16 @@
         .m-desc{font-size:10.5px;color:#64748B;margin-top:4px;padding-top:4px;border-top:1px dashed #E2E8F0;line-height:1.45}
         .pend{font-style:normal;background:#FEF3C7;color:#92400E;border:1px dashed #D97706;padding:1px 6px;border-radius:6px;font-size:9.5px;font-weight:700;margin-left:5px}
 
+        /* Estilo Boletim Oficial (2 Colunas Compactas A4) */
+        .bol-cols{column-count:2;column-gap:22px;column-rule:1px solid #CBD5E1}
+        .bol-sec{margin-bottom:11px;padding-bottom:8px;border-bottom:1px solid #E2E8F0;break-inside:avoid-column}
+        .bol-mhead{margin-bottom:4px;break-after:avoid}
+        .bol-mhead h2{margin:0;font-size:10.5px;font-weight:800;color:${pri};letter-spacing:.02em;line-height:1.3}
+        .bol-list{list-style:none;margin:0;padding:0}
+        .bol-list li{font-size:9.3px;line-height:1.42;color:#1E293B;margin-bottom:2.2px}
+        .bol-list li.bol-hi{color:${pri};font-weight:700}
+        .bol-tag{display:inline-block;font-size:7.6px;font-weight:700;padding:0 4px;border:1px solid;border-radius:4px;margin-left:3px;vertical-align:middle}
+
         .rod{text-align:center;font-size:9.8px;color:#64748B;margin-top:14px;padding-top:9px;border-top:1px solid #E2E8F0;line-height:1.55;break-inside:avoid}
         .rod .vrs{font-style:italic;color:#334155;font-weight:500}
         @media print {
@@ -1104,7 +1141,7 @@
         }
       </style></head><body>
       <div class="bar-print">
-        <div class="bp-info">Visualização de Impressão / PDF (${isMobile ? 'Cartões Celular / A4 Retrato' : 'A4 Paisagem — Liderança / Mural'}) · <b>${sorted.length} evento(s)</b></div>
+        <div class="bp-info">Visualização de Impressão / PDF (${isBoletim ? 'Boletim 2 Colunas — Estilo Clássico' : (isMobile ? 'Cartões Celular / A4 Retrato' : 'A4 Paisagem — Liderança / Mural')}) · <b>${sorted.length} evento(s)</b></div>
         <div class="bp-acts">
           <button type="button" class="btn-sec" id="btnToggleNotice">+ Avisos / Recado Pastoral</button>
           <button type="button" class="btn-pri" onclick="window.print()">Imprimir / Salvar PDF</button>
